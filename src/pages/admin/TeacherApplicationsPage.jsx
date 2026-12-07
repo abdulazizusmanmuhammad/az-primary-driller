@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -43,12 +43,19 @@ function formatDate(isoString) {
 }
 
 export default function TeacherApplicationsPage() {
-  const { currentUser, teacherApplications, decideTeacherApplication } = useAuth();
+  const { currentUser, teacherApplications, decideTeacherApplication, refreshFromStorage } = useAuth();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [noteByApp, setNoteByApp] = useState({});
-  const [feedback, setFeedback] = useState(null); // { type: 'success'|'error', message }
+  const [feedback, setFeedback] = useState(null);
+
+  // Re-read localStorage every time this page mounts. This covers the case
+  // where the teacher submitted in another tab (or same tab, different session)
+  // while the admin's AuthProvider was already initialised.
+  useEffect(() => {
+    refreshFromStorage();
+  }, [refreshFromStorage]);
 
   const visible = teacherApplications.filter((app) => {
     const matchesFilter = filter === 'all' || app.status === filter;
