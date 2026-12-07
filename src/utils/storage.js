@@ -6,6 +6,9 @@ export const STORAGE_KEYS = {
   USERS: 'azpd_users',
   SESSION: 'azpd_session',
   STUDENT_PROGRESS: 'azpd_student_progress',
+  CLASSES: 'azpd_classes',
+  SUBJECTS: 'azpd_subjects',
+  TOPICS: 'azpd_topics',
   CONTACT_ENQUIRIES: 'az_primary_drill_contact_enquiries',
 };
 

@@ -12,6 +12,9 @@ export const ROUTES = {
   REGISTER: '/register',
 
   STUDENT_DASHBOARD: '/student',
+  STUDENT_CLASSES: '/student/classes',
+  STUDENT_SUBJECTS: '/student/subjects',
+  STUDENT_TOPICS: '/student/topics',
   STUDENT_ACHIEVEMENTS: '/student/achievements',
   STUDENT_PROFILE: '/student/profile',
   PARENT_DASHBOARD: '/parent',

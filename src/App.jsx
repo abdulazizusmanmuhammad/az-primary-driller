@@ -14,7 +14,9 @@ import LandingPage from './pages/public/LandingPage';
 import LoginPage from './pages/public/LoginPage';
 import NotFoundPage from './pages/public/NotFoundPage';
 import RegisterPage from './pages/public/RegisterPage';
-import StudentPortalEntry from './pages/student/StudentPortalEntry';
+import StudentAchievementsPage from './pages/student/StudentAchievementsPage';
+import StudentDashboardPage from './pages/student/StudentDashboardPage';
+import StudentProfilePage from './pages/student/StudentProfilePage';
 import TeacherPortalEntry from './pages/teacher/TeacherPortalEntry';
 import { ROUTES } from './utils/routes';
 
@@ -36,7 +38,9 @@ export default function App() {
       {/* Role-Protected Student Workspace */}
       <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.STUDENT]} />}>
         <Route element={<StudentLayout />}>
-          <Route path={ROUTES.STUDENT_DASHBOARD} element={<StudentPortalEntry />} />
+          <Route path={ROUTES.STUDENT_DASHBOARD} element={<StudentDashboardPage />} />
+          <Route path={ROUTES.STUDENT_ACHIEVEMENTS} element={<StudentAchievementsPage />} />
+          <Route path={ROUTES.STUDENT_PROFILE} element={<StudentProfilePage />} />
         </Route>
       </Route>
 

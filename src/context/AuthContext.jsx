@@ -29,6 +29,7 @@ function loadInitialSession(users) {
 export function AuthProvider({ children }) {
   const [users, setUsers] = useState(loadSeededUsers);
   const [currentUser, setCurrentUser] = useState(() => loadInitialSession(loadSeededUsers()));
+  const [dataVersion, setDataVersion] = useState(0);
 
   const persistSession = useCallback((user) => {
     if (user) {
@@ -159,8 +160,12 @@ export function AuthProvider({ children }) {
       const freshUsers = DEMO_USERS.map((u) => ({ ...u }));
       writeStorage(STORAGE_KEYS.USERS, freshUsers);
       removeStorage(STORAGE_KEYS.STUDENT_PROGRESS);
+      removeStorage(STORAGE_KEYS.CLASSES);
+      removeStorage(STORAGE_KEYS.SUBJECTS);
+      removeStorage(STORAGE_KEYS.TOPICS);
       removeStorage(STORAGE_KEYS.CONTACT_ENQUIRIES);
       setUsers(freshUsers);
+      setDataVersion((v) => v + 1);
 
       if (keepRole) {
         const target = freshUsers.find((u) => u.role === keepRole);
@@ -188,6 +193,7 @@ export function AuthProvider({ children }) {
         logout,
         updateCurrentUserProfile,
         resetDemoData,
+        dataVersion,
       }}
     >
       {children}

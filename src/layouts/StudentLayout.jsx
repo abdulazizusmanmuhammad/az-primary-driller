@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Home, LogOut, Sparkles } from 'lucide-react';
+import { Award, Home, LogOut, Sparkles, UserCheck } from 'lucide-react';
 import RoleSwitcherBar from '../components/auth/RoleSwitcherBar';
 import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
@@ -10,7 +10,7 @@ import { ROUTES } from '../utils/routes';
 import './StudentLayout.css';
 
 export default function StudentLayout() {
-  const { currentUser, logout } = useAuth();
+  const { currentUser, logout, dataVersion } = useAuth();
   const navigate = useNavigate();
   const [resetNotice, setResetNotice] = useState('');
 
@@ -42,7 +42,25 @@ export default function StudentLayout() {
               }
             >
               <Sparkles size={16} aria-hidden="true" />
-              My Learning Hub
+              Dashboard
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_ACHIEVEMENTS}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <Award size={16} aria-hidden="true" />
+              Badges
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_PROFILE}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <UserCheck size={16} aria-hidden="true" />
+              Profile
             </NavLink>
             <Link to={ROUTES.HOME} className="student-nav__link">
               <Home size={16} aria-hidden="true" />
@@ -76,7 +94,7 @@ export default function StudentLayout() {
               </Alert>
             </div>
           )}
-          <Outlet />
+          <Outlet key={dataVersion} />
         </div>
       </main>
     </div>
