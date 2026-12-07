@@ -1,0 +1,111 @@
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.ui-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ui-btn:disabled,
+.ui-btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Sizes */
+.ui-btn--sm {
+  padding: 0.5rem 0.9rem;
+  font-size: var(--text-xs);
+  border-radius: var(--radius-sm);
+}
+
+.ui-btn--md {
+  padding: 0.7rem 1.35rem;
+  font-size: var(--text-sm);
+}
+
+.ui-btn--lg {
+  padding: 0.95rem 1.75rem;
+  font-size: var(--text-base);
+  border-radius: var(--radius-lg);
+}
+
+.ui-btn--full {
+  width: 100%;
+}
+
+/* Variants */
+.ui-btn--primary {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+.ui-btn--primary:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-btn--secondary {
+  background-color: var(--color-secondary);
+  color: #ffffff;
+  box-shadow: var(--shadow-xs);
+}
+
+.ui-btn--secondary:hover:not(:disabled) {
+  background-color: var(--color-secondary-hover);
+  color: #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+
+.ui-btn--accent {
+  background-color: var(--color-accent);
+  color: var(--color-text);
+  box-shadow: var(--shadow-xs);
+}
+
+.ui-btn--accent:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+  color: var(--color-text);
+}
+
+.ui-btn--outline {
+  background-color: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+.ui-btn--outline:hover:not(:disabled) {
+  background-color: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.ui-btn--ghost {
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.ui-btn--ghost:hover:not(:disabled) {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+}

@@ -1,0 +1,221 @@
+.public-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.public-navbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.public-navbar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 74px;
+  gap: var(--space-4);
+}
+
+.public-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+}
+
+.public-brand:hover {
+  color: var(--color-primary);
+}
+
+.public-brand__logo {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.public-brand__tag {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-secondary-hover);
+  letter-spacing: 0.02em;
+}
+
+.public-nav-links {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.public-nav-link {
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-heading);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.public-nav-link:hover {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.public-nav-link--active {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.public-nav-actions {
+  display: none;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.public-mobile-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+.public-mobile-drawer {
+  border-top: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  padding-block: var(--space-4);
+}
+
+.public-mobile-drawer__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.public-mobile-drawer__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (min-width: 960px) {
+  .public-nav-links,
+  .public-nav-actions {
+    display: flex;
+  }
+
+  .public-mobile-toggle,
+  .public-mobile-drawer {
+    display: none;
+  }
+}
+
+.public-main {
+  flex: 1;
+}
+
+/* Footer */
+.public-footer {
+  background-color: var(--color-text);
+  color: #e2e8f0;
+  padding-top: var(--space-12);
+  padding-bottom: var(--space-8);
+  margin-top: var(--space-16);
+}
+
+.public-footer__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-8);
+}
+
+@media (min-width: 640px) {
+  .public-footer__grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .public-footer__grid {
+    grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  }
+}
+
+.public-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: #ffffff;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: var(--text-lg);
+  margin-bottom: var(--space-3);
+}
+
+.public-footer__desc {
+  color: #cbd5e1;
+  font-size: var(--text-sm);
+  max-width: 34ch;
+}
+
+.public-footer__heading {
+  color: #ffffff;
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: var(--space-4);
+}
+
+.public-footer__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.public-footer__list a {
+  color: #cbd5e1;
+}
+
+.public-footer__list a:hover {
+  color: var(--color-accent);
+}
+
+.public-footer__bottom {
+  margin-top: var(--space-10);
+  padding-top: var(--space-6);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: #94a3b8;
+}
+
+@media (min-width: 768px) {
+  .public-footer__bottom {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}

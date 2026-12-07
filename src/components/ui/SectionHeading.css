@@ -1,0 +1,23 @@
+.ui-section-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-8);
+}
+
+.ui-section-heading--center {
+  align-items: center;
+  text-align: center;
+}
+
+.ui-section-heading__title {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  margin-bottom: 0;
+}
+
+.ui-section-heading__subtitle {
+  max-width: 64ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-lg);
+  margin-bottom: 0;
+}
