@@ -15,6 +15,29 @@
       rel="stylesheet"
     />
     <title>AZ Primary Drill — Primary 1–5 Learning & Exam Practice</title>
+    <script>
+      // Restore path encoded by 404.html for GitHub Pages SPA routing.
+      (function () {
+        var redirect = sessionStorage.redirect;
+        delete sessionStorage.redirect;
+        if (redirect && redirect !== location.href) {
+          history.replaceState(null, null, redirect);
+        }
+      })();
+      // Decode query-string path injected by 404.html redirect.
+      (function () {
+        var l = window.location;
+        if (l.search[1] === 'p') {
+          var decoded = l.search.slice(1).split('&').map(function (s) { return s.replace(/~and~/g, '&'); });
+          window.history.replaceState(
+            null, null,
+            l.pathname.split('/').slice(0, -1).join('/') + (decoded[0] ? '/' + decoded[0] : '') +
+            (decoded[1] ? '?' + decoded[1] : '') +
+            l.hash
+          );
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
