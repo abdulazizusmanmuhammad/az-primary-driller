@@ -4,9 +4,10 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
+import { STORAGE_KEYS } from '../../utils/storage';
 import './PublicPages.css';
 
-const ENQUIRY_STORAGE_KEY = 'az_primary_drill_contact_enquiries';
+const ENQUIRY_STORAGE_KEY = STORAGE_KEYS.CONTACT_ENQUIRIES;
 
 function loadSavedEnquiries() {
   try {

@@ -6,14 +6,13 @@ import {
   BookOpenCheck,
   CheckCircle2,
   Clock,
-  Compass,
   GraduationCap,
   Layers,
   Shield,
   Sparkles,
   Star,
   Target,
-  Users,
+  UserPlus,
 } from 'lucide-react';
 import HeroIllustration from '../../components/illustrations/HeroIllustration';
 import Badge from '../../components/ui/Badge';
@@ -138,13 +137,13 @@ export default function LandingPage() {
               parents and teachers clear progress insights.
             </p>
             <div className="hero-actions">
-              <Button to={ROUTES.FEATURES} variant="primary" size="lg">
-                Explore Platform Features
+              <Button to={ROUTES.LOGIN} variant="primary" size="lg">
+                Try Demo / Sign In
                 <ArrowRight size={18} aria-hidden="true" />
               </Button>
-              <Button to={ROUTES.HOW_IT_WORKS} variant="outline" size="lg">
-                <Compass size={18} aria-hidden="true" />
-                See How It Works
+              <Button to={ROUTES.REGISTER} variant="outline" size="lg">
+                <UserPlus size={18} aria-hidden="true" />
+                Create Free Account
               </Button>
             </div>
 
@@ -352,12 +351,12 @@ export default function LandingPage() {
               </p>
             </div>
             <div className="cta-banner__actions">
-              <Button to={ROUTES.HOW_IT_WORKS} variant="accent" size="lg">
-                <Users size={18} aria-hidden="true" />
-                How It Works
+              <Button to={ROUTES.LOGIN} variant="accent" size="lg">
+                Try Role Demos
+                <ArrowRight size={18} aria-hidden="true" />
               </Button>
-              <Button to={ROUTES.CONTACT} variant="outline" size="lg">
-                Contact Us
+              <Button to={ROUTES.REGISTER} variant="outline" size="lg">
+                Create Free Account
               </Button>
             </div>
           </div>

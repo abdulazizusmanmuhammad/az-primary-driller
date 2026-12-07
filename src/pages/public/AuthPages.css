@@ -1,0 +1,155 @@
+/* ==========================================================================
+   Authentication Pages (Login & Registration)
+   ========================================================================== */
+
+.auth-page {
+  padding-block: var(--space-10);
+  background: radial-gradient(circle at top left, #eff6ff 0%, #f8fafc 60%, #ecfdf5 100%);
+  min-height: calc(100vh - 74px);
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .auth-grid {
+    grid-template-columns: 1.05fr 0.95fr;
+  }
+}
+
+.auth-card__header {
+  margin-bottom: var(--space-5);
+}
+
+.auth-card__title {
+  font-size: var(--text-2xl);
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.auth-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password-wrap .form-input {
+  padding-right: 2.75rem;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  right: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.auth-password-toggle:hover {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.auth-switch-link {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* Role Selector Pills in Registration */
+.role-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-2);
+}
+
+.role-choice-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  text-align: left;
+  transition: all var(--transition-fast);
+}
+
+.role-choice-btn:hover {
+  border-color: var(--color-primary);
+}
+
+.role-choice-btn--active {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-soft);
+}
+
+.role-choice-btn__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.role-choice-btn__desc {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+/* Demo Role Access Panel */
+.demo-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.demo-roles-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-3);
+}
+
+.demo-role-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg);
+}
+
+.demo-role-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.demo-role-card__creds {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.6rem;
+  font-family: monospace;
+}

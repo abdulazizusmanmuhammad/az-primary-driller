@@ -1,0 +1,262 @@
+/* ==========================================================================
+   Student Pages — Playful, Child-Friendly & Encouraging Styles
+   ========================================================================== */
+
+.student-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+/* Welcome Hero */
+.student-hero {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 58%, #10b981 100%);
+  color: #ffffff;
+  border-radius: var(--radius-2xl);
+  padding: var(--space-6);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+  align-items: center;
+  box-shadow: var(--shadow-playful);
+}
+
+@media (min-width: 820px) {
+  .student-hero {
+    grid-template-columns: 1.3fr 0.7fr;
+    padding: var(--space-8);
+  }
+}
+
+.student-hero__title {
+  color: #ffffff;
+  font-size: clamp(1.6rem, 3.2vw, 2.25rem);
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.student-hero__text {
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 54ch;
+  margin-bottom: var(--space-5);
+}
+
+.student-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.student-hero__visual {
+  max-width: 240px;
+  margin-inline: auto;
+  width: 100%;
+  background-color: rgba(255, 255, 255, 0.95);
+  border-radius: var(--radius-xl);
+  padding: var(--space-3);
+}
+
+/* Gamification KPI Cards */
+.gamification-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 560px) {
+  .gamification-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .gamification-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.stat-tile__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.stat-tile__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stat-tile__value {
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--color-text);
+}
+
+.stat-tile__label {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+/* Daily Goal Bar Controls */
+.goal-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.goal-preset-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface);
+  font-family: var(--font-heading);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.goal-preset-btn--active {
+  background-color: var(--color-secondary);
+  border-color: var(--color-secondary);
+  color: #ffffff;
+}
+
+/* Subject Cards */
+.student-subjects-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .student-subjects-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .student-subjects-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.student-subject-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  cursor: pointer;
+  text-align: left;
+  border: 2px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+.student-subject-card--selected {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-playful);
+}
+
+.student-subject-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.student-subject-card__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.student-subject-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--color-text-secondary);
+}
+
+/* Badges Showcase */
+.badges-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .badges-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .badges-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.achievement-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.achievement-card--locked {
+  opacity: 0.72;
+  background-color: var(--color-bg);
+}
+
+.achievement-card__icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Activity Feed */
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.activity-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+
+/* Subject Preview Strip */
+.subject-spotlight {
+  border: 2px solid var(--color-primary-border);
+  background-color: var(--color-primary-soft);
+}

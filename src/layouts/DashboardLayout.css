@@ -1,0 +1,146 @@
+/* ==========================================================================
+   Professional Dashboard Layout (Parent, Teacher, Administrator)
+   ========================================================================== */
+
+.dash-shell {
+  min-height: 100vh;
+  display: flex;
+  background-color: var(--color-bg);
+}
+
+.dash-sidebar {
+  width: var(--sidebar-width);
+  background-color: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  display: none;
+  flex-direction: column;
+  padding: var(--space-5);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.dash-sidebar--mobile-open {
+  display: flex;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: var(--z-modal);
+  box-shadow: var(--shadow-lg);
+}
+
+@media (min-width: 960px) {
+  .dash-sidebar {
+    display: flex;
+  }
+}
+
+.dash-sidebar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: var(--text-base);
+  color: var(--color-text);
+  margin-bottom: var(--space-6);
+}
+
+.dash-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+}
+
+.dash-sidebar__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
+  font-family: var(--font-heading);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  transition: all var(--transition-fast);
+}
+
+.dash-sidebar__link:hover {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.dash-sidebar__link--active {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.dash-sidebar__footer {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dash-content-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-topbar {
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  min-height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-5);
+  gap: var(--space-4);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+
+.dash-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dash-mobile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+}
+
+@media (min-width: 960px) {
+  .dash-mobile-btn {
+    display: none;
+  }
+}
+
+.dash-main {
+  flex: 1;
+  padding: var(--space-6) var(--space-5);
+}
+
+.dash-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(23, 32, 51, 0.45);
+  z-index: calc(var(--z-modal) - 1);
+}
+
+@media (min-width: 960px) {
+  .dash-backdrop {
+    display: none;
+  }
+}

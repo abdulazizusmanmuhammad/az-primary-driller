@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Menu, Sparkles, X } from 'lucide-react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LogIn, LogOut, Menu, Sparkles, UserPlus, X } from 'lucide-react';
 import Button from '../components/ui/Button';
+import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/demoUsers';
+import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../utils/routes';
 import './PublicLayout.css';
 
@@ -15,8 +17,15 @@ const NAV_ITEMS = [
 
 export default function PublicLayout() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { currentUser, logout } = useAuth();
   const [openForPathname, setOpenForPathname] = useState(null);
   const mobileOpen = openForPathname === pathname;
+
+  function handleLogout() {
+    logout();
+    navigate(ROUTES.HOME);
+  }
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -63,13 +72,29 @@ export default function PublicLayout() {
           </nav>
 
           <div className="public-nav-actions">
-            <Button to={ROUTES.HOW_IT_WORKS} variant="outline" size="sm">
-              How It Works
-            </Button>
-            <Button to={ROUTES.FEATURES} variant="primary" size="sm">
-              <Sparkles size={15} aria-hidden="true" />
-              Explore Platform
-            </Button>
+            {currentUser ? (
+              <>
+                <Button to={ROLE_HOME_ROUTES[currentUser.role]} variant="primary" size="sm">
+                  <Sparkles size={15} aria-hidden="true" />
+                  {ROLE_LABELS[currentUser.role]} Portal
+                </Button>
+                <Button variant="outline" size="sm" onClick={handleLogout}>
+                  <LogOut size={15} aria-hidden="true" />
+                  Sign Out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button to={ROUTES.LOGIN} variant="outline" size="sm">
+                  <LogIn size={15} aria-hidden="true" />
+                  Log In
+                </Button>
+                <Button to={ROUTES.REGISTER} variant="primary" size="sm">
+                  <UserPlus size={15} aria-hidden="true" />
+                  Get Started
+                </Button>
+              </>
+            )}
           </div>
 
           <button
@@ -102,13 +127,29 @@ export default function PublicLayout() {
                 ))}
               </nav>
               <div className="public-mobile-drawer__actions">
-                <Button to={ROUTES.HOW_IT_WORKS} variant="outline" fullWidth>
-                  How It Works
-                </Button>
-                <Button to={ROUTES.FEATURES} variant="primary" fullWidth>
-                  <Sparkles size={15} aria-hidden="true" />
-                  Explore Platform
-                </Button>
+                {currentUser ? (
+                  <>
+                    <Button to={ROLE_HOME_ROUTES[currentUser.role]} variant="primary" fullWidth>
+                      <Sparkles size={15} aria-hidden="true" />
+                      {ROLE_LABELS[currentUser.role]} Portal
+                    </Button>
+                    <Button variant="outline" fullWidth onClick={handleLogout}>
+                      <LogOut size={15} aria-hidden="true" />
+                      Sign Out
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button to={ROUTES.LOGIN} variant="outline" fullWidth>
+                      <LogIn size={15} aria-hidden="true" />
+                      Log In
+                    </Button>
+                    <Button to={ROUTES.REGISTER} variant="primary" fullWidth>
+                      <UserPlus size={15} aria-hidden="true" />
+                      Get Started
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           </div>
