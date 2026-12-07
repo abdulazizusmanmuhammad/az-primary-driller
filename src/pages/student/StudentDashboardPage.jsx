@@ -29,7 +29,7 @@ import '../public/PublicPages.css';
 import './StudentPages.css';
 
 const SUBJECT_FILTERS = [
-  { id: 'all', label: 'All 10 Subjects' },
+  { id: 'all', label: 'All 9 Subjects' },
   { id: 'started', label: 'In Progress' },
   { id: 'unstarted', label: 'Ready to Start' },
 ];

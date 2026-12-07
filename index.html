@@ -16,26 +16,19 @@
     />
     <title>AZ Primary Drill — Primary 1–5 Learning & Exam Practice</title>
     <script>
-      // Restore path encoded by 404.html for GitHub Pages SPA routing.
+      // Restore the original path after a GitHub Pages 404 redirect.
       (function () {
-        var redirect = sessionStorage.redirect;
-        delete sessionStorage.redirect;
-        if (redirect && redirect !== location.href) {
-          history.replaceState(null, null, redirect);
-        }
-      })();
-      // Decode query-string path injected by 404.html redirect.
-      (function () {
-        var l = window.location;
-        if (l.search[1] === 'p') {
-          var decoded = l.search.slice(1).split('&').map(function (s) { return s.replace(/~and~/g, '&'); });
-          window.history.replaceState(
-            null, null,
-            l.pathname.split('/').slice(0, -1).join('/') + (decoded[0] ? '/' + decoded[0] : '') +
-            (decoded[1] ? '?' + decoded[1] : '') +
-            l.hash
-          );
-        }
+        try {
+          var stored = sessionStorage.getItem('spa_redirect');
+          if (!stored) return;
+          sessionStorage.removeItem('spa_redirect');
+          var data = JSON.parse(stored);
+          if (data && data.path) {
+            var target = window.location.pathname.replace(/\/$/, '') + data.path +
+                         (data.query || '') + (data.hash || '');
+            window.history.replaceState(null, null, target);
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

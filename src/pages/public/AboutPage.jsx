@@ -87,7 +87,7 @@ export default function AboutPage() {
               <h3 style={{ marginTop: 'var(--space-3)' }}>100% Free Educational Focus</h3>
               <p className="text-secondary" style={{ marginBottom: 0 }}>
                 Designed as a free study companion covering Mathematics, English, Science, Civic,
-                Reasoning, Computing, CRS/IRS, and Nigerian Languages.
+                Reasoning, Computing, and Nigerian Languages.
               </p>
             </Card>
           </div>

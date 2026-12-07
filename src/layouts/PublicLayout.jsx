@@ -5,6 +5,7 @@ import Button from '../components/ui/Button';
 import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/demoUsers';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../utils/routes';
+import logoUrl from '/icons/favicon.svg';
 import './PublicLayout.css';
 
 const NAV_ITEMS = [
@@ -45,7 +46,7 @@ export default function PublicLayout() {
         <div className="container public-navbar__inner">
           <Link to={ROUTES.HOME} className="public-brand" aria-label="AZ Primary Drill Home">
             <img
-              src="/icons/favicon.svg"
+              src={logoUrl}
               alt=""
               className="public-brand__logo"
               aria-hidden="true"
@@ -93,8 +94,7 @@ export default function PublicLayout() {
                   <UserPlus size={15} aria-hidden="true" />
                   Get Started
                 </Button>
-              </>
-            )}
+              </>            )}
           </div>
 
           <button
@@ -165,7 +165,7 @@ export default function PublicLayout() {
           <div className="public-footer__grid">
             <div>
               <Link to={ROUTES.HOME} className="public-footer__brand">
-                <img src="/icons/favicon.svg" alt="" width={32} height={32} aria-hidden="true" />
+                <img src={logoUrl} alt="" width={32} height={32} aria-hidden="true" />
                 <span>AZ PRIMARY DRILL</span>
               </Link>
               <p className="public-footer__desc">
@@ -220,8 +220,10 @@ export default function PublicLayout() {
           <div className="public-footer__bottom">
             <span>© {new Date().getFullYear()} AZ Primary Drill. Free Educational Platform.</span>
             <span>
-              Frontend prototype — exercises and assessments run locally in your browser via
-              LocalStorage.
+              Contact:{' '}
+              <a href="mailto:abdulazizusmanaum01@gmail.com" style={{ color: 'inherit' }}>
+                abdulazizusmanaum01@gmail.com
+              </a>
             </span>
           </div>
         </div>

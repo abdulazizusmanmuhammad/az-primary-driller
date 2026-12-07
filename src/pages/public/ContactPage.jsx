@@ -131,9 +131,9 @@ export default function ContactPage() {
 
             {submittedSuccess && (
               <div style={{ marginBottom: 'var(--space-4)' }}>
-                <Alert variant="success" title="Message Recorded Locally">
-                  Thank you! Your message has been saved in your browser&apos;s LocalStorage demo
-                  log. (No external server is connected in this frontend prototype.)
+                <Alert variant="success" title="Message Recorded">
+                  Thank you! Your message has been saved. For direct support, email{' '}
+                  <a href="mailto:abdulazizusmanaum01@gmail.com">abdulazizusmanaum01@gmail.com</a>.
                 </Alert>
               </div>
             )}
@@ -240,9 +240,12 @@ export default function ContactPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                   <Mail size={18} color="var(--color-primary)" aria-hidden="true" />
-                  <span className="text-secondary" style={{ fontSize: 'var(--text-sm)' }}>
-                    hello@azprimarydrill.example (Demo Contact)
-                  </span>
+                  <a
+                    href="mailto:abdulazizusmanaum01@gmail.com"
+                    style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)' }}
+                  >
+                    abdulazizusmanaum01@gmail.com
+                  </a>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
                   <MapPin size={18} color="var(--color-secondary)" aria-hidden="true" />

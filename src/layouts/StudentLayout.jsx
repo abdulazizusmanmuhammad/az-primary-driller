@@ -7,6 +7,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../utils/routes';
+import logoUrl from '/icons/favicon.svg';
 import './StudentLayout.css';
 
 export default function StudentLayout() {
@@ -28,7 +29,7 @@ export default function StudentLayout() {
       <header className="student-topbar">
         <div className="container student-topbar__inner">
           <Link to={ROUTES.STUDENT_DASHBOARD} className="student-brand">
-            <img src="/icons/favicon.svg" alt="" width={36} height={36} aria-hidden="true" />
+            <img src={logoUrl} alt="" width={36} height={36} aria-hidden="true" />
             <span>AZ PRIMARY DRILL</span>
             {currentUser?.className && <Badge variant="accent">{currentUser.className}</Badge>}
           </Link>

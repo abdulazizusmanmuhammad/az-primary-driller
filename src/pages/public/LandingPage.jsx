@@ -26,7 +26,7 @@ import './LandingPage.css';
 
 const PLATFORM_FACTS = [
   { value: 'P1 – P5', label: 'Primary Classes' },
-  { value: '10', label: 'Core Subjects' },
+  { value: '9', label: 'Core Subjects' },
   { value: '4', label: 'Quiz & Exam Modes' },
   { value: '4', label: 'User Portals' },
 ];
@@ -231,7 +231,7 @@ export default function LandingPage() {
         <div className="container">
           <SectionHeading
             id="subjects-heading"
-            eyebrow="10 Core Subjects"
+            eyebrow="9 Core Subjects"
             eyebrowVariant="secondary"
             title="Complete Nigerian Primary Subject Coverage"
             subtitle="Every question is structured cleanly by Class → Subject → Topic → Question with step-by-step explanations."

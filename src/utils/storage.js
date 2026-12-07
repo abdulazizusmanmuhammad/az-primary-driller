@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   SUBJECTS: 'azpd_subjects',
   TOPICS: 'azpd_topics',
   CONTACT_ENQUIRIES: 'az_primary_drill_contact_enquiries',
+  TEACHER_APPLICATIONS: 'azpd_teacher_applications',
 };
 
 export function readStorage(key, fallback = null) {

@@ -107,14 +107,6 @@ export const SUBJECT_CATALOG = [
     iconName: 'Binary',
   },
   {
-    id: 'crs-irs',
-    name: 'CRS / IRS',
-    shortDesc: 'Moral stories, kindness, honesty, obedience, and faith values.',
-    color: '#10B981',
-    bg: '#ECFDF5',
-    iconName: 'HeartHandshake',
-  },
-  {
     id: 'nigerian-languages',
     name: 'Nigerian Languages',
     shortDesc: 'Everyday greetings, proverbs, numbers, and cultural vocabulary.',

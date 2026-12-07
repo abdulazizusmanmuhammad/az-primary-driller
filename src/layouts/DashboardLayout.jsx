@@ -8,6 +8,7 @@ import Button from '../components/ui/Button';
 import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/demoUsers';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../utils/routes';
+import logoUrl from '/icons/favicon.svg';
 import './DashboardLayout.css';
 
 export default function DashboardLayout({ portalTitle, navItems }) {
@@ -46,7 +47,7 @@ export default function DashboardLayout({ portalTitle, navItems }) {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Link to={homeRoute} className="dash-sidebar__brand">
-            <img src="/icons/favicon.svg" alt="" width={32} height={32} aria-hidden="true" />
+            <img src={logoUrl} alt="" width={32} height={32} aria-hidden="true" />
             <span>AZ PRIMARY DRILL</span>
           </Link>
           {mobileOpen && (

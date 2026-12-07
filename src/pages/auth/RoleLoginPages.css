@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Role-Specific Login Pages
+   Student / Teacher / Admin — each with distinct brand colour treatment
+   ========================================================================== */
+
+.role-login-page {
+  min-height: calc(100vh - var(--topbar-height, 68px));
+  display: flex;
+  align-items: center;
+  padding-block: var(--space-10);
+}
+
+/* Student — warm accent gradient */
+.role-login-page--student {
+  background: radial-gradient(circle at top left, #fefce8 0%, #f8fafc 55%, #ecfdf5 100%);
+}
+
+/* Teacher — cool primary gradient */
+.role-login-page--teacher {
+  background: radial-gradient(circle at top right, #eff6ff 0%, #f8fafc 55%, #f0f9ff 100%);
+}
+
+/* Admin — neutral/dark gradient */
+.role-login-page--admin {
+  background: radial-gradient(circle at bottom right, #f1f5f9 0%, #f8fafc 55%, #e2e8f0 100%);
+}
+
+.role-login-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  max-width: 520px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+/* Brand header above the card */
+.role-login-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: left;
+  width: 100%;
+}
+
+.role-login-brand__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  border-radius: var(--radius-xl);
+  flex-shrink: 0;
+}
+
+.role-login-brand__icon--student {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.role-login-brand__icon--teacher {
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.role-login-brand__icon--admin {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.role-login-brand__title {
+  font-family: var(--font-heading);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  color: var(--color-text);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.role-login-brand__subtitle {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  margin: var(--space-1) 0 0;
+}
+
+/* Card fills full width */
+.role-login-card {
+  width: 100%;
+}
+
+/* Demo shortcut row */
+.role-login-demo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px dashed var(--color-border);
+  flex-wrap: wrap;
+}
+
+/* Cross-portal links below the card */
+.role-login-other-portals {
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.role-login-other-portals a {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.role-login-other-portals a:hover {
+  text-decoration: underline;
+}

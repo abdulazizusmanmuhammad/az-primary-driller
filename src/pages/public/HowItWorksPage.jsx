@@ -16,7 +16,7 @@ const JOURNEYS = {
       },
       {
         title: 'Pick a Subject & Topic',
-        detail: 'Select from 10 core subjects such as Mathematics, English, or Verbal Reasoning.',
+        detail: 'Select from 9 core subjects such as Mathematics, English, or Verbal Reasoning.',
       },
       {
         title: 'Practise or Take an Examination',

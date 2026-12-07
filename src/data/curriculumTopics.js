@@ -180,28 +180,6 @@ const TOPIC_BLUEPRINT = {
       ['Complex Quantitative Samples', 'Combine operations to solve timed reasoning diagrams.', 'Challenge', 20],
     ],
   },
-  'crs-irs': {
-    'primary-1': [
-      ['Creation & Thankfulness', 'Learn about God’s creation and saying thank you.', 'Beginner', 10],
-      ['Love & Kindness to Others', 'Practise helping siblings, classmates, and neighbours.', 'Beginner', 10],
-    ],
-    'primary-2': [
-      ['Obedience & Respect', 'Follow good guidance from parents and elders.', 'Beginner', 12],
-      ['Honesty & Truthfulness', 'Understand why telling the truth builds trust.', 'Beginner', 12],
-    ],
-    'primary-3': [
-      ['Prayer & Good Character', 'Learn humility, patience, and daily gratitude.', 'Intermediate', 12],
-      ['Forgiveness & Peacemaking', 'Resolve quarrels peacefully with classmates.', 'Intermediate', 14],
-    ],
-    'primary-4': [
-      ['Stories of Faith & Courage', 'Draw moral lessons from faithful leaders in Scripture.', 'Intermediate', 15],
-      ['Charity & Helping the Needy', 'Understand generosity and caring for the vulnerable.', 'Intermediate', 14],
-    ],
-    'primary-5': [
-      ['Leadership, Justice & Integrity', 'Apply fairness and moral courage in school life.', 'Challenge', 16],
-      ['Living in Harmony', 'Promote peace, tolerance, and service in the community.', 'Challenge', 16],
-    ],
-  },
   'nigerian-languages': {
     'primary-1': [
       ['Polite Greetings (Morning & Evening)', 'Learn common greetings in Hausa, Igbo, and Yoruba.', 'Beginner', 10],

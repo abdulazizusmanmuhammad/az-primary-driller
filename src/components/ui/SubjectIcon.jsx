@@ -4,7 +4,6 @@ import {
   Calculator,
   FlaskConical,
   Globe,
-  HeartHandshake,
   Languages,
   Monitor,
   ShieldCheck,
@@ -20,7 +19,6 @@ const ICON_MAP = {
   Monitor,
   SpellCheck,
   Binary,
-  HeartHandshake,
   Languages,
 };
 

@@ -98,12 +98,6 @@ export const DEMO_STUDENT_PROGRESS = {
         starsEarned: 0,
         milestoneLabel: 'Ready to Start',
       },
-      'crs-irs': {
-        masteryPercent: 0,
-        drillsCompleted: 0,
-        starsEarned: 0,
-        milestoneLabel: 'Ready to Start',
-      },
       'nigerian-languages': {
         masteryPercent: 0,
         drillsCompleted: 0,
