@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { BookOpen, Eye, EyeOff, LogIn } from 'lucide-react';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
@@ -28,7 +28,6 @@ function validate(values) {
 
 export default function TeacherLoginPage() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { currentUser, login, loginAsDemoRole } = useAuth();
 
   const [form, setForm] = useState({ email: '', password: '' });
@@ -36,15 +35,12 @@ export default function TeacherLoginPage() {
   const [authError, setAuthError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const fromPath = location.state?.from || ROUTES.TEACHER_DASHBOARD;
-
   // Already logged in as approved teacher → go straight to dashboard
   if (
     currentUser?.role === USER_ROLES.TEACHER &&
     currentUser.approvalStatus === TEACHER_APPLICATION_STATUS.APPROVED
   ) {
-    navigate(ROUTES.TEACHER_DASHBOARD, { replace: true });
-    return null;
+    return <Navigate to={ROUTES.TEACHER_DASHBOARD} replace />;
   }
 
   function handleChange(e) {
@@ -54,12 +50,12 @@ export default function TeacherLoginPage() {
     if (authError) setAuthError('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = login(form);
+    const result = await login(form);
     if (!result.ok) { setAuthError(result.error); return; }
 
     if (result.role !== USER_ROLES.TEACHER) {
@@ -71,8 +67,8 @@ export default function TeacherLoginPage() {
     navigate(ROUTES.TEACHER_DASHBOARD, { replace: true });
   }
 
-  function handleDemoLogin() {
-    const result = loginAsDemoRole(USER_ROLES.TEACHER);
+  async function handleDemoLogin() {
+    const result = await loginAsDemoRole(USER_ROLES.TEACHER);
     if (result.ok) navigate(ROUTES.TEACHER_DASHBOARD, { replace: true });
   }
 

@@ -15,8 +15,18 @@ import { ROUTES } from '../../utils/routes';
  * - Teacher with pending/rejected status → show status screen, block dashboard access.
  */
 export default function ProtectedRoute({ allowedRoles }) {
-  const { currentUser } = useAuth();
+  const { currentUser, authLoading } = useAuth();
   const location = useLocation();
+
+  if (authLoading) {
+    return (
+      <main style={{ paddingBlock: 'var(--space-12)' }}>
+        <div className="container" style={{ maxWidth: '480px', textAlign: 'center' }}>
+          <p className="text-secondary">Checking your session…</p>
+        </div>
+      </main>
+    );
+  }
 
   // ── Not logged in ──────────────────────────────────────────────────────────
   if (!currentUser) {

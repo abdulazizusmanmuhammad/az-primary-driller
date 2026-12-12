@@ -19,8 +19,8 @@ export default function RoleSwitcherBar({ onResetComplete }) {
   const { currentUser, loginAsDemoRole, resetDemoData } = useAuth();
   const navigate = useNavigate();
 
-  function handleSwitchRole(role) {
-    const res = loginAsDemoRole(role);
+  async function handleSwitchRole(role) {
+    const res = await loginAsDemoRole(role);
     if (res.ok) {
       navigate(res.redirectTo);
     }

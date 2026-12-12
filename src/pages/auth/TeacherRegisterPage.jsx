@@ -98,12 +98,12 @@ export default function TeacherRegisterPage() {
     if (errors[fieldName]) setErrors((prev) => { const n = { ...prev }; delete n[fieldName]; return n; });
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = applyAsTeacher(form);
+    const result = await applyAsTeacher(form);
     if (!result.ok) { setSubmitError(result.error); return; }
     setSubmitted(true);
   }

@@ -7,16 +7,29 @@ import StudentLayout from './layouts/StudentLayout';
 
 // Role-specific login pages (outside the shared PublicLayout navbar)
 import AdminLoginPage from './pages/auth/AdminLoginPage';
+import ParentLoginPage from './pages/auth/ParentLoginPage';
 import StudentLoginPage from './pages/auth/StudentLoginPage';
 import TeacherLoginPage from './pages/auth/TeacherLoginPage';
 import TeacherRegisterPage from './pages/auth/TeacherRegisterPage';
 
 // Admin pages
-import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import AdminOverviewPage from './pages/admin/AdminOverviewPage';
+import AdminUserManagement from './pages/admin/AdminUserManagement';
+import AdminTeacherManagement from './pages/admin/AdminTeacherManagement';
+import AdminCurriculumManagement from './pages/admin/AdminCurriculumManagement';
+import AdminQuestionBank from './pages/admin/AdminQuestionBank';
+import AdminQuestionForm from './pages/admin/AdminQuestionForm';
+import AdminExaminationManagement from './pages/admin/AdminExaminationManagement';
+import AdminExaminationForm from './pages/admin/AdminExaminationForm';
+import AdminReports from './pages/admin/AdminReports';
 import TeacherApplicationsPage from './pages/admin/TeacherApplicationsPage';
+import CreateAdminPage from './pages/admin/CreateAdminPage';
 
 // Parent page
+import ParentChildProfilePage from './pages/parent/ParentChildProfilePage';
+import ParentChildrenPage from './pages/parent/ParentChildrenPage';
 import ParentPortalEntry from './pages/parent/ParentPortalEntry';
+import ParentProfilePage from './pages/parent/ParentProfilePage';
 
 // Public pages
 import AboutPage from './pages/public/AboutPage';
@@ -32,15 +45,65 @@ import RegisterPage from './pages/public/RegisterPage';
 import StudentAchievementsPage from './pages/student/StudentAchievementsPage';
 import StudentDashboardPage from './pages/student/StudentDashboardPage';
 import StudentProfilePage from './pages/student/StudentProfilePage';
+import ClassSelectionPage from './pages/student/ClassSelectionPage';
+import SubjectSelectionPage from './pages/student/SubjectSelectionPage';
+import TopicSelectionPage from './pages/student/TopicSelectionPage';
+import StudentPracticePage from './pages/student/StudentPracticePage';
+import StudentChallengePage from './pages/student/StudentChallengePage';
+import StudentExamPage from './pages/student/StudentExamPage';
+import StudentExamsPage from './pages/student/StudentExamsPage';
+import StudentResultsPage from './pages/student/StudentResultsPage';
+import StudentHistoryPage from './pages/student/StudentHistoryPage';
+import StudentAssignmentsPage from './pages/student/StudentAssignmentsPage';
+import StudentAssignmentDetailPage from './pages/student/StudentAssignmentDetailPage';
+import StudentSchedulePage from './pages/student/StudentSchedulePage';
+import StudentMaterialsPage from './pages/student/StudentMaterialsPage';
+import StudentAttendancePage from './pages/student/StudentAttendancePage';
 
-// Teacher page
-import TeacherPortalEntry from './pages/teacher/TeacherPortalEntry';
+// Teacher pages
+import TeacherOverviewPage from './pages/teacher/TeacherOverviewPage';
+import TeacherClassesPage from './pages/teacher/TeacherClassesPage';
+import TeacherAssignmentsPage from './pages/teacher/TeacherAssignmentsPage';
+import TeacherAssignmentDetailPage from './pages/teacher/TeacherAssignmentDetailPage';
+import TeacherSubmissionsPage from './pages/teacher/TeacherSubmissionsPage';
+import TeacherLiveClassesPage from './pages/teacher/TeacherLiveClassesPage';
+import TeacherSchedulePage from './pages/teacher/TeacherSchedulePage';
+import TeacherAttendancePage from './pages/teacher/TeacherAttendancePage';
+import TeacherMaterialsPage from './pages/teacher/TeacherMaterialsPage';
+import TeacherPerformancePage from './pages/teacher/TeacherPerformancePage';
+import TeacherMessagesPage from './pages/teacher/TeacherMessagesPage';
+import TeacherProfilePage from './pages/teacher/TeacherProfilePage';
 
 import { ROUTES } from './utils/routes';
 
+const TEACHER_NAV = [
+  { label: 'Overview', to: ROUTES.TEACHER_DASHBOARD, end: true },
+  { label: 'My Classes', to: ROUTES.TEACHER_CLASSES },
+  { label: 'Assignments', to: ROUTES.TEACHER_ASSIGNMENTS },
+  { label: 'Student Submissions', to: ROUTES.TEACHER_SUBMISSIONS },
+  { label: 'Live Classes', to: ROUTES.TEACHER_LIVE_CLASSES },
+  { label: 'Class Schedule', to: ROUTES.TEACHER_SCHEDULE },
+  { label: 'Attendance', to: ROUTES.TEACHER_ATTENDANCE },
+  { label: 'Learning Materials', to: ROUTES.TEACHER_MATERIALS },
+  { label: 'Student Performance', to: ROUTES.TEACHER_PERFORMANCE },
+  { label: 'Messages', to: ROUTES.TEACHER_MESSAGES },
+  { label: 'My Profile', to: ROUTES.TEACHER_PROFILE },
+];
+
+const PARENT_NAV = [
+  { label: 'Dashboard', to: ROUTES.PARENT_DASHBOARD, end: true },
+  { label: 'My Children', to: ROUTES.PARENT_CHILDREN },
+  { label: 'My Profile', to: ROUTES.PARENT_PROFILE },
+];
+
 const ADMIN_NAV = [
   { label: 'Dashboard', to: ROUTES.ADMIN_DASHBOARD, end: true },
-  { label: 'Teacher Applications', to: ROUTES.ADMIN_APPLICATIONS },
+  { label: 'User Management', to: ROUTES.ADMIN_USERS },
+  { label: 'Teacher Applications', to: ROUTES.ADMIN_TEACHERS },
+  { label: 'Curriculum', to: ROUTES.ADMIN_CURRICULUM },
+  { label: 'Question Bank', to: ROUTES.ADMIN_QUESTIONS },
+  { label: 'Examinations', to: ROUTES.ADMIN_EXAMINATIONS },
+  { label: 'Reports', to: ROUTES.ADMIN_REPORTS },
 ];
 
 export default function App() {
@@ -48,6 +111,7 @@ export default function App() {
     <Routes>
       {/* ── Role-specific login/register pages (use full-screen layout) ──────── */}
       <Route path={ROUTES.STUDENT_LOGIN} element={<StudentLoginPage />} />
+      <Route path={ROUTES.PARENT_LOGIN} element={<ParentLoginPage />} />
       <Route path={ROUTES.TEACHER_LOGIN} element={<TeacherLoginPage />} />
       <Route path={ROUTES.ADMIN_LOGIN} element={<AdminLoginPage />} />
       <Route path={ROUTES.TEACHER_REGISTER} element={<TeacherRegisterPage />} />
@@ -71,28 +135,68 @@ export default function App() {
           <Route path={ROUTES.STUDENT_DASHBOARD} element={<StudentDashboardPage />} />
           <Route path={ROUTES.STUDENT_ACHIEVEMENTS} element={<StudentAchievementsPage />} />
           <Route path={ROUTES.STUDENT_PROFILE} element={<StudentProfilePage />} />
+          <Route path={ROUTES.STUDENT_CLASSES} element={<ClassSelectionPage />} />
+          <Route path={ROUTES.STUDENT_SUBJECTS} element={<SubjectSelectionPage />} />
+          <Route path={`${ROUTES.STUDENT_SUBJECTS}/:classId`} element={<SubjectSelectionPage />} />
+          <Route path={ROUTES.STUDENT_TOPICS} element={<TopicSelectionPage />} />
+          <Route path={`${ROUTES.STUDENT_TOPICS}/:classId/:subjectId`} element={<TopicSelectionPage />} />
+          <Route path={ROUTES.STUDENT_EXAMS} element={<StudentExamsPage />} />
+          <Route path={ROUTES.STUDENT_PRACTICE} element={<StudentPracticePage />} />
+          <Route path={ROUTES.STUDENT_CHALLENGE} element={<StudentChallengePage />} />
+          <Route path={ROUTES.STUDENT_EXAM} element={<StudentExamPage />} />
+          <Route path={ROUTES.STUDENT_RESULTS} element={<StudentResultsPage />} />
+          <Route path={ROUTES.STUDENT_HISTORY} element={<StudentHistoryPage />} />
+          <Route path={ROUTES.STUDENT_ASSIGNMENTS} element={<StudentAssignmentsPage />} />
+          <Route path={ROUTES.STUDENT_ASSIGNMENT_DETAIL} element={<StudentAssignmentDetailPage />} />
+          <Route path={ROUTES.STUDENT_SCHEDULE} element={<StudentSchedulePage />} />
+          <Route path={ROUTES.STUDENT_MATERIALS} element={<StudentMaterialsPage />} />
+          <Route path={ROUTES.STUDENT_ATTENDANCE} element={<StudentAttendancePage />} />
         </Route>
       </Route>
 
       {/* ── Parent workspace ─────────────────────────────────────────────────── */}
       <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.PARENT]} />}>
-        <Route element={<DashboardLayout portalTitle="Parent Monitoring Portal" />}>
+        <Route element={<DashboardLayout portalTitle="Parent Monitoring Portal" navItems={PARENT_NAV} />}>
           <Route path={ROUTES.PARENT_DASHBOARD} element={<ParentPortalEntry />} />
+          <Route path="/parent/dashboard" element={<ParentPortalEntry />} />
+          <Route path={ROUTES.PARENT_CHILDREN} element={<ParentChildrenPage />} />
+          <Route path={ROUTES.PARENT_CHILD_PROFILE} element={<ParentChildProfilePage />} />
+          <Route path={ROUTES.PARENT_PROFILE} element={<ParentProfilePage />} />
         </Route>
       </Route>
 
       {/* ── Teacher workspace (requires approved status) ─────────────────────── */}
       <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.TEACHER]} />}>
-        <Route element={<DashboardLayout portalTitle="Teacher Workspace" />}>
-          <Route path={ROUTES.TEACHER_DASHBOARD} element={<TeacherPortalEntry />} />
+        <Route element={<DashboardLayout portalTitle="Teacher Workspace" navItems={TEACHER_NAV} />}>
+          <Route path={ROUTES.TEACHER_DASHBOARD} element={<TeacherOverviewPage />} />
+          <Route path={ROUTES.TEACHER_CLASSES} element={<TeacherClassesPage />} />
+          <Route path={ROUTES.TEACHER_ASSIGNMENTS} element={<TeacherAssignmentsPage />} />
+          <Route path={ROUTES.TEACHER_ASSIGNMENT_DETAIL} element={<TeacherAssignmentDetailPage />} />
+          <Route path={ROUTES.TEACHER_SUBMISSIONS} element={<TeacherSubmissionsPage />} />
+          <Route path={ROUTES.TEACHER_LIVE_CLASSES} element={<TeacherLiveClassesPage />} />
+          <Route path={ROUTES.TEACHER_SCHEDULE} element={<TeacherSchedulePage />} />
+          <Route path={ROUTES.TEACHER_ATTENDANCE} element={<TeacherAttendancePage />} />
+          <Route path={ROUTES.TEACHER_MATERIALS} element={<TeacherMaterialsPage />} />
+          <Route path={ROUTES.TEACHER_PERFORMANCE} element={<TeacherPerformancePage />} />
+          <Route path={ROUTES.TEACHER_MESSAGES} element={<TeacherMessagesPage />} />
+          <Route path={ROUTES.TEACHER_PROFILE} element={<TeacherProfilePage />} />
         </Route>
       </Route>
 
       {/* ── Admin workspace ──────────────────────────────────────────────────── */}
       <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]} />}>
         <Route element={<DashboardLayout portalTitle="Administrator Console" navItems={ADMIN_NAV} />}>
-          <Route path={ROUTES.ADMIN_DASHBOARD} element={<AdminDashboardPage />} />
+          <Route path={ROUTES.ADMIN_DASHBOARD} element={<AdminOverviewPage />} />
+          <Route path={ROUTES.ADMIN_USERS} element={<AdminUserManagement />} />
+          <Route path={ROUTES.ADMIN_TEACHERS} element={<AdminTeacherManagement />} />
+          <Route path={ROUTES.ADMIN_CURRICULUM} element={<AdminCurriculumManagement />} />
+          <Route path={ROUTES.ADMIN_QUESTIONS} element={<AdminQuestionBank />} />
+          <Route path={ROUTES.ADMIN_QUESTION_DETAIL} element={<AdminQuestionForm />} />
+          <Route path={ROUTES.ADMIN_EXAMINATIONS} element={<AdminExaminationManagement />} />
+          <Route path={ROUTES.ADMIN_EXAMINATION_DETAIL} element={<AdminExaminationForm />} />
+          <Route path={ROUTES.ADMIN_REPORTS} element={<AdminReports />} />
           <Route path={ROUTES.ADMIN_APPLICATIONS} element={<TeacherApplicationsPage />} />
+          <Route path="/admin/create-admin" element={<CreateAdminPage />} />
         </Route>
       </Route>
     </Routes>

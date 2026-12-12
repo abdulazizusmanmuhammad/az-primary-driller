@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Award,
   BookOpen,
   CheckCircle2,
+  FileCheck2,
   Flame,
   Lock,
   Sparkles,
@@ -12,7 +14,6 @@ import {
   UserCheck,
 } from 'lucide-react';
 import StudentWelcomeIllustration from '../../components/illustrations/StudentWelcomeIllustration';
-import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import BadgeIcon from '../../components/ui/BadgeIcon';
 import Button from '../../components/ui/Button';
@@ -23,6 +24,8 @@ import SubjectIcon from '../../components/ui/SubjectIcon';
 import { ACHIEVEMENT_BADGES } from '../../data/achievements';
 import { PRIMARY_CLASSES, SUBJECT_CATALOG } from '../../data/curriculumPreview';
 import { useAuth } from '../../hooks/useAuth';
+import { useExaminations } from '../../hooks/useExaminations';
+import { useStudentAttempts } from '../../hooks/useStudentAttempts';
 import { useStudentProgress } from '../../hooks/useStudentProgress';
 import { ROUTES } from '../../utils/routes';
 import '../public/PublicPages.css';
@@ -37,14 +40,28 @@ const SUBJECT_FILTERS = [
 const DAILY_GOAL_PRESETS = [10, 15, 20, 30];
 
 export default function StudentDashboardPage() {
+  const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { progress, setDailyGoalTarget } = useStudentProgress(currentUser?.id);
+  const { examinations } = useExaminations();
+  const { attempts } = useStudentAttempts(currentUser?.id);
 
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [selectedSubjectId, setSelectedSubjectId] = useState(SUBJECT_CATALOG[0].id);
 
   const activeClass =
     PRIMARY_CLASSES.find((cls) => cls.id === currentUser?.classId) || PRIMARY_CLASSES[0];
+  const classExams = examinations.filter(
+    (exam) => exam.isPublished && exam.classId === activeClass.id
+  );
+  const examAttempts = attempts.filter((attempt) => attempt.mode === 'exam' && attempt.examId);
+  const bestAttemptByExam = examAttempts.reduce((map, attempt) => {
+    const current = map[attempt.examId];
+    if (!current || (attempt.scorePercent || 0) > (current.scorePercent || 0)) {
+      map[attempt.examId] = attempt;
+    }
+    return map;
+  }, {});
 
   const firstName = currentUser?.name?.split(' ')[0] || 'Scholar';
   const goalPct = Math.min(
@@ -88,9 +105,21 @@ export default function StudentDashboardPage() {
             {activeClass.name} topics.
           </p>
           <div className="student-hero__actions">
+            <Button to={ROUTES.STUDENT_CLASSES} variant="primary" size="lg">
+              <BookOpen size={18} aria-hidden="true" />
+              Start Learning
+            </Button>
+            <Button to={ROUTES.STUDENT_EXAMS} variant="primary" size="lg">
+              <FileCheck2 size={18} aria-hidden="true" />
+              My Exams
+            </Button>
             <Button to={ROUTES.STUDENT_ACHIEVEMENTS} variant="accent" size="lg">
               <Award size={18} aria-hidden="true" />
               My Badges ({unlockedCount}/{ACHIEVEMENT_BADGES.length})
+            </Button>
+            <Button to={ROUTES.STUDENT_HISTORY} variant="outline" size="lg">
+              <Target size={18} aria-hidden="true" />
+              My History
             </Button>
             <Button to={ROUTES.STUDENT_PROFILE} variant="outline" size="lg">
               <UserCheck size={18} aria-hidden="true" />
@@ -316,18 +345,123 @@ export default function StudentDashboardPage() {
             </div>
           </div>
 
-          <Button to={ROUTES.STUDENT_PROFILE} variant="primary" size="sm">
+          <Button to={ROUTES.STUDENT_CLASSES} variant="primary" size="sm">
             <BookOpen size={15} aria-hidden="true" />
             Change Class ({activeClass.name})
           </Button>
         </div>
-        <div style={{ marginTop: 'var(--space-4)' }}>
-          <Alert variant="info" title="Interactive Topic & Practice Engine (Coming in Phases 5–7)">
-            Class → Subject → Topic selection and full interactive Practice &amp; Examination modes
-            will connect directly to these subject cards in Phases 5–7.
-          </Alert>
+        <div className="student-hero__actions" style={{ marginTop: 'var(--space-4)' }}>
+          <Button
+            to={`${ROUTES.STUDENT_SUBJECTS}/${activeClass.id}`}
+            variant="accent"
+            size="sm"
+          >
+            Browse {selectedSubject.name} Topics
+          </Button>
+          <Button to={ROUTES.STUDENT_HISTORY} variant="outline" size="sm">
+            View My History
+          </Button>
         </div>
       </Card>
+
+      {/* Mock Examinations */}
+      <section aria-labelledby="student-exams-heading">
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 'var(--space-3)',
+            marginBottom: 'var(--space-4)',
+          }}
+        >
+          <div>
+            <h2 id="student-exams-heading" style={{ marginBottom: 4 }}>
+              {activeClass.name} Mock Examinations
+            </h2>
+            <p className="text-secondary" style={{ marginBottom: 0, fontSize: 'var(--text-sm)' }}>
+              Timed practice assessments published by your teachers and administrators.
+            </p>
+          </div>
+          <Button to={ROUTES.STUDENT_EXAMS} variant="outline" size="sm">
+            View All My Exams
+          </Button>
+        </div>
+
+        {classExams.length === 0 ? (
+          <StateDisplay
+            type="empty"
+            title="No published mock examinations yet"
+            message={`When a mock exam is published for ${activeClass.name}, it will appear here.`}
+            actionLabel="Explore Topics"
+            onAction={() => navigate(`${ROUTES.STUDENT_SUBJECTS}/${activeClass.id}`)}
+          />
+        ) : (
+          <div className="student-subjects-grid">
+            {classExams.map((exam) => {
+              const examSubject = SUBJECT_CATALOG.find((subject) => subject.id === exam.subjectId);
+              const bestAttempt = bestAttemptByExam[exam.id];
+              return (
+                <Card key={exam.id} variant="elevated" className="student-subject-card">
+                  <div className="student-subject-card__head">
+                    <div
+                      className="student-subject-card__icon"
+                      style={{
+                        backgroundColor: examSubject?.bg || 'var(--color-primary-soft)',
+                        color: examSubject?.color || 'var(--color-primary)',
+                      }}
+                    >
+                      <SubjectIcon
+                        iconName={examSubject?.iconName || 'BookOpen'}
+                        size={22}
+                        color={examSubject?.color || '#2563EB'}
+                      />
+                    </div>
+                    <Badge variant={bestAttempt ? 'accent' : 'secondary'}>
+                      {bestAttempt ? (
+                        <>
+                          <CheckCircle2 size={12} aria-hidden="true" />
+                          Completed
+                        </>
+                      ) : (
+                        'Mock Exam'
+                      )}
+                    </Badge>
+                  </div>
+
+                  <div>
+                    <h3 style={{ fontSize: 'var(--text-lg)', marginBottom: 4 }}>{exam.title}</h3>
+                    <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
+                      {examSubject?.name || exam.subjectId} · {exam.questionCount || 0} questions ·{' '}
+                      {exam.durationMinutes} mins
+                    </p>
+                  </div>
+
+                  <div className="student-subject-card__meta">
+                    <span>
+                      {bestAttempt
+                        ? `Best score: ${bestAttempt.scorePercent}%`
+                        : `Pass mark: ${exam.passingMarks}`}
+                    </span>
+                    <Button
+                      to={
+                        bestAttempt
+                          ? ROUTES.STUDENT_RESULTS.replace(':attemptId', bestAttempt.id)
+                          : ROUTES.STUDENT_EXAM.replace(':examId', exam.id)
+                      }
+                      variant={bestAttempt ? 'outline' : 'primary'}
+                      size="sm"
+                    >
+                      {bestAttempt ? 'View Result' : 'Start Exam'}
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Achievement Badges Preview */}
       <section aria-labelledby="student-badges-heading">
@@ -405,7 +539,9 @@ export default function StudentDashboardPage() {
           <StateDisplay
             type="empty"
             title="No drills completed yet"
-            message="Your recent practice sessions and quiz scores will appear here once interactive quizzes are completed in Phases 5–7."
+            message="Your recent practice sessions, challenges, and examination scores will appear here once you complete a quiz."
+            actionLabel="Start Learning"
+            onAction={() => navigate(ROUTES.STUDENT_CLASSES)}
           />
         ) : (
           <Card>

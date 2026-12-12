@@ -19,7 +19,7 @@ import { useAuth } from '../../hooks/useAuth';
 import '../public/PublicPages.css';
 
 const STATUS_BADGE = {
-  [TEACHER_APPLICATION_STATUS.PENDING]: { variant: 'neutral', icon: Clock, label: 'Pending' },
+  [TEACHER_APPLICATION_STATUS.PENDING]: { variant: 'warning', icon: Clock, label: 'Pending' },
   [TEACHER_APPLICATION_STATUS.APPROVED]: { variant: 'secondary', icon: CheckCircle2, label: 'Approved' },
   [TEACHER_APPLICATION_STATUS.REJECTED]: { variant: 'neutral', icon: XCircle, label: 'Rejected' },
 };
@@ -50,11 +50,20 @@ export default function TeacherApplicationsPage() {
   const [noteByApp, setNoteByApp] = useState({});
   const [feedback, setFeedback] = useState(null);
 
-  // Re-read localStorage every time this page mounts. This covers the case
-  // where the teacher submitted in another tab (or same tab, different session)
-  // while the admin's AuthProvider was already initialised.
+  // Re-read localStorage on mount, on focus, and on a light poll so newly
+  // submitted applications appear without a full page reload.
   useEffect(() => {
-    refreshFromStorage();
+    const initialSync = window.setTimeout(() => refreshFromStorage(), 0);
+    const interval = window.setInterval(() => refreshFromStorage(), 15000);
+    function handleFocus() {
+      refreshFromStorage();
+    }
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.clearTimeout(initialSync);
+      window.clearInterval(interval);
+      window.removeEventListener('focus', handleFocus);
+    };
   }, [refreshFromStorage]);
 
   const visible = teacherApplications.filter((app) => {

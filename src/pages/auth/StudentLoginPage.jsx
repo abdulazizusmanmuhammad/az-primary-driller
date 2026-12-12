@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, GraduationCap, LogIn, Sparkles, UserPlus } from 'lucide-react';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
@@ -40,8 +40,7 @@ export default function StudentLoginPage() {
 
   // Already logged in as student → go straight to dashboard
   if (currentUser?.role === USER_ROLES.STUDENT) {
-    navigate(ROUTES.STUDENT_DASHBOARD, { replace: true });
-    return null;
+    return <Navigate to={ROUTES.STUDENT_DASHBOARD} replace />;
   }
 
   function handleChange(e) {
@@ -51,12 +50,12 @@ export default function StudentLoginPage() {
     if (authError) setAuthError('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = login(form);
+    const result = await login(form);
     if (!result.ok) { setAuthError(result.error); return; }
 
     if (result.role !== USER_ROLES.STUDENT) {
@@ -66,8 +65,8 @@ export default function StudentLoginPage() {
     navigate(fromPath, { replace: true });
   }
 
-  function handleDemoLogin() {
-    const result = loginAsDemoRole(USER_ROLES.STUDENT);
+  async function handleDemoLogin() {
+    const result = await loginAsDemoRole(USER_ROLES.STUDENT);
     if (result.ok) navigate(ROUTES.STUDENT_DASHBOARD, { replace: true });
   }
 

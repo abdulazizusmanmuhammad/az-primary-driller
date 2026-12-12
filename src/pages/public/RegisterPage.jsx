@@ -47,6 +47,7 @@ export default function RegisterPage() {
   });
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   function handleChange(event) {
@@ -58,14 +59,19 @@ export default function RegisterPage() {
     if (submitError) setSubmitError('');
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const validationErrors = validateRegistration(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = registerStudent(form);
-    if (!result.ok) { setSubmitError(result.error); return; }
-    navigate(result.redirectTo, { replace: true });
+    setIsSubmitting(true);
+    try {
+      const result = await registerStudent(form);
+      if (!result.ok) { setSubmitError(result.error); return; }
+      navigate(result.redirectTo, { replace: true });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -176,9 +182,9 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <Button type="submit" variant="accent" size="lg" fullWidth>
+            <Button type="submit" variant="accent" size="lg" fullWidth disabled={isSubmitting}>
               <UserPlus size={18} aria-hidden="true" />
-              Create Student Account
+              {isSubmitting ? 'Creating Account…' : 'Create Student Account'}
             </Button>
           </form>
 
@@ -233,8 +239,8 @@ export default function RegisterPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                const res = loginAsDemoRole(USER_ROLES.STUDENT);
+              onClick={async () => {
+                const res = await loginAsDemoRole(USER_ROLES.STUDENT);
                 if (res.ok) navigate(res.redirectTo, { replace: true });
               }}
             >

@@ -1,0 +1,886 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT @map("student")
+  PARENT  @map("parent")
+  TEACHER @map("teacher")
+  ADMIN   @map("admin")
+
+  @@map("user_role")
+}
+
+enum ApprovalStatus {
+  PENDING  @map("pending")
+  APPROVED @map("approved")
+  REJECTED @map("rejected")
+
+  @@map("approval_status")
+}
+
+enum AttemptMode {
+  PRACTICE  @map("practice")
+  CHALLENGE @map("challenge")
+  EXAM      @map("exam")
+
+  @@map("attempt_mode")
+}
+
+enum AttemptStatus {
+  IN_PROGRESS @map("in_progress")
+  SUBMITTED   @map("submitted")
+  GRADED      @map("graded")
+
+  @@map("attempt_status")
+}
+
+enum QuestionType {
+  MCQ        @map("mcq")
+  TRUE_FALSE @map("true_false")
+
+  @@map("question_type")
+}
+
+enum Difficulty {
+  BEGINNER     @map("Beginner")
+  INTERMEDIATE @map("Intermediate")
+  CHALLENGE    @map("Challenge")
+
+  @@map("difficulty")
+}
+
+enum LinkStatus {
+  PENDING @map("pending")
+  ACTIVE  @map("active")
+  REVOKED @map("revoked")
+
+  @@map("link_status")
+}
+
+enum AssignmentStatus {
+  DRAFT     @map("draft")
+  PUBLISHED @map("published")
+  SCHEDULED @map("scheduled")
+  CLOSED    @map("closed")
+
+  @@map("assignment_status")
+}
+
+enum AssignmentType {
+  HOMEWORK  @map("homework")
+  CLASSWORK @map("classwork")
+  PROJECT   @map("project")
+  MOCK_EXAM @map("mock_exam")
+
+  @@map("assignment_type")
+}
+
+enum SubmissionStatus {
+  NOT_STARTED         @map("not_started")
+  IN_PROGRESS         @map("in_progress")
+  SUBMITTED           @map("submitted")
+  LATE                @map("late")
+  UNDER_REVIEW        @map("under_review")
+  GRADED              @map("graded")
+  RETURNED_CORRECTION @map("returned_for_correction")
+
+  @@map("submission_status")
+}
+
+enum FeedbackDecision {
+  GRADE  @map("grade")
+  RETURN @map("return")
+
+  @@map("feedback_decision")
+}
+
+enum SessionType {
+  PHYSICAL @map("physical")
+  ONLINE   @map("online")
+  EXAM     @map("exam")
+
+  @@map("session_type")
+}
+
+enum SessionStatus {
+  SCHEDULED @map("scheduled")
+  CANCELLED @map("cancelled")
+  COMPLETED @map("completed")
+
+  @@map("session_status")
+}
+
+enum AttendanceStatus {
+  PRESENT @map("present")
+  ABSENT  @map("absent")
+  LATE    @map("late")
+
+  @@map("attendance_status")
+}
+
+enum NotificationType {
+  ASSIGNMENT   @map("assignment")
+  DEADLINE     @map("deadline")
+  SUBMISSION   @map("submission")
+  GRADE        @map("grade")
+  RETURN       @map("return")
+  CLASS        @map("class")
+  CANCELLATION @map("cancellation")
+  TIMETABLE    @map("timetable")
+  MESSAGE      @map("message")
+
+  @@map("notification_type")
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  role            UserRole
+  fullName        String    @map("full_name")
+  phone           String?
+  isActive        Boolean   @default(true) @map("is_active")
+  isDemo          Boolean   @default(false) @map("is_demo")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  studentProfile             StudentProfile?
+  parentProfile              ParentProfile?
+  teacherProfile             TeacherProfile?
+  teacherApplication         TeacherApplication?      @relation("TeacherApplicationUser")
+  decidedTeacherApplications TeacherApplication[]     @relation("TeacherApplicationDecider")
+  teacherAssignments         TeacherClassAssignment[]
+  parentLinks                ParentStudentLink[]      @relation("ParentLinks")
+  studentLinks               ParentStudentLink[]      @relation("StudentLinks")
+  approvedLinks              ParentStudentLink[]      @relation("LinkApprovals")
+  guardianConsents           GuardianConsent[]
+  sessions                   Session[]
+  passwordResetTokens        PasswordResetToken[]
+  emailVerificationTokens    EmailVerificationToken[]
+  questionsCreated           Question[]               @relation("QuestionCreator")
+  examinationsCreated        Examination[]            @relation("ExaminationCreator")
+  attempts                   Attempt[]
+  progress                   Progress[]
+  studentStats               StudentStats?
+  studentBadges              StudentBadge[]
+  recentActivities           RecentActivity[]
+  settingsUpdated            PlatformSetting[]        @relation("SettingsUpdater")
+  auditLogs                  AuditLog[]
+  assignmentsCreated         Assignment[]             @relation("AssignmentCreator")
+  assignmentAttachments      AssignmentAttachment[]
+  assignmentSubmissions      AssignmentSubmission[]   @relation("AssignmentStudent")
+  gradedSubmissions          AssignmentSubmission[]   @relation("AssignmentGrader")
+  submissionFeedback         SubmissionFeedback[]     @relation("SubmissionFeedbackTeacher")
+  sessionsTaught             ClassSession[]           @relation("SessionTeacher")
+  classSchedules             ClassSchedule[]          @relation("ScheduleTeacher")
+  attendanceRecorded         AttendanceRecord[]       @relation("AttendanceRecorder")
+  attendanceRecords          AttendanceRecord[]
+  learningMaterials          LearningMaterial[]
+  classMessages              ClassMessage[]
+  notifications              Notification[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model StudentProfile {
+  userId     String  @id @map("user_id") @db.Uuid
+  classId    String? @map("class_id")
+  schoolName String? @map("school_name")
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class Class? @relation(fields: [classId], references: [id], onDelete: Restrict)
+
+  @@map("student_profiles")
+}
+
+model ParentProfile {
+  userId String @id @map("user_id") @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("parent_profiles")
+}
+
+model TeacherProfile {
+  userId           String  @id @map("user_id") @db.Uuid
+  specialtySubject String? @map("specialty_subject")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("teacher_profiles")
+}
+
+model TeacherApplication {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @unique @map("user_id") @db.Uuid
+  phone          String?
+  schoolName     String?        @map("school_name")
+  experience     String?
+  subjectsTaught String[]       @map("subjects_taught")
+  classLevels    String[]       @map("class_levels")
+  status         ApprovalStatus @default(PENDING)
+  submittedAt    DateTime       @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  decidedAt      DateTime?      @map("decided_at") @db.Timestamptz(6)
+  decidedBy      String?        @map("decided_by") @db.Uuid
+  decisionNote   String?        @map("decision_note")
+
+  user          User  @relation("TeacherApplicationUser", fields: [userId], references: [id], onDelete: Cascade)
+  decidedByUser User? @relation("TeacherApplicationDecider", fields: [decidedBy], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("teacher_applications")
+}
+
+model TeacherClassAssignment {
+  teacherId String @map("teacher_id") @db.Uuid
+  classId   String @map("class_id")
+  subjectId String @map("subject_id")
+
+  teacher User    @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@id([teacherId, classId, subjectId])
+  @@index([classId, subjectId])
+  @@map("teacher_class_assignments")
+}
+
+model ParentStudentLink {
+  id                String     @id @default(uuid()) @db.Uuid
+  parentId          String     @map("parent_id") @db.Uuid
+  studentId         String     @map("student_id") @db.Uuid
+  status            LinkStatus @default(PENDING)
+  linkCodeHash      String?    @unique @map("link_code_hash")
+  linkCodeExpiresAt DateTime?  @map("link_code_expires_at") @db.Timestamptz(6)
+  linkCodeUsedAt    DateTime?  @map("link_code_used_at") @db.Timestamptz(6)
+  requestedAt       DateTime   @default(now()) @map("requested_at") @db.Timestamptz(6)
+  approvedAt        DateTime?  @map("approved_at") @db.Timestamptz(6)
+  approvedBy        String?    @map("approved_by") @db.Uuid
+
+  parent         User  @relation("ParentLinks", fields: [parentId], references: [id], onDelete: Cascade)
+  student        User  @relation("StudentLinks", fields: [studentId], references: [id], onDelete: Cascade)
+  approvedByUser User? @relation("LinkApprovals", fields: [approvedBy], references: [id], onDelete: SetNull)
+
+  @@unique([parentId, studentId])
+  @@index([studentId, status])
+  @@map("parent_student_links")
+}
+
+model GuardianConsent {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  guardianEmail String    @map("guardian_email")
+  scope         String
+  policyVersion String    @map("policy_version")
+  grantedAt     DateTime  @default(now()) @map("granted_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  ip            String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scope])
+  @@map("guardian_consents")
+}
+
+model Class {
+  id        String   @id
+  name      String
+  ageRange  String?  @map("age_range")
+  focus     String?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  studentProfiles    StudentProfile[]
+  teacherAssignments TeacherClassAssignment[]
+  topics             Topic[]
+  questions          Question[]
+  examinations       Examination[]
+  assignments        Assignment[]
+  sessions           ClassSession[]
+  schedules          ClassSchedule[]
+  materials          LearningMaterial[]
+  messages           ClassMessage[]
+
+  @@map("classes")
+}
+
+model Subject {
+  id        String   @id
+  name      String
+  shortDesc String?  @map("short_desc")
+  color     String?
+  bg        String?
+  iconName  String?  @map("icon_name")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  teacherAssignments TeacherClassAssignment[]
+  topics             Topic[]
+  questions          Question[]
+  examinations       Examination[]
+  progress           Progress[]
+  assignments        Assignment[]
+  sessions           ClassSession[]
+  schedules          ClassSchedule[]
+  materials          LearningMaterial[]
+  messages           ClassMessage[]
+
+  @@map("subjects")
+}
+
+model Topic {
+  id                String     @id
+  classId           String     @map("class_id")
+  subjectId         String     @map("subject_id")
+  title             String
+  description       String?
+  difficulty        Difficulty @default(BEGINNER)
+  estimatedMinutes  Int?       @map("estimated_minutes")
+  learningObjective String?    @map("learning_objective")
+  sortOrder         Int        @default(0) @map("sort_order")
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  class             Class              @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject           Subject            @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  questions         Question[]
+  examinationTopics ExaminationTopic[]
+  assignments       Assignment[]
+  sessions          ClassSession[]
+  materials         LearningMaterial[]
+
+  @@unique([classId, subjectId, sortOrder])
+  @@index([classId, subjectId])
+  @@map("topics")
+}
+
+model Question {
+  id            String       @id @default(uuid()) @db.Uuid
+  classId       String       @map("class_id")
+  subjectId     String       @map("subject_id")
+  topicId       String       @map("topic_id")
+  type          QuestionType
+  prompt        String
+  options       Json
+  correctAnswer String       @map("correct_answer")
+  explanation   String?
+  difficulty    Difficulty
+  isPublished   Boolean      @default(false) @map("is_published")
+  createdBy     String?      @map("created_by") @db.Uuid
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  class         Class          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic         Topic          @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  createdByUser User?          @relation("QuestionCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  examQuestions ExamQuestion[]
+  answers       Answer[]
+
+  @@index([topicId, isPublished])
+  @@index([classId, subjectId])
+  @@map("questions")
+}
+
+model Examination {
+  id              String   @id @default(uuid()) @db.Uuid
+  title           String
+  classId         String   @map("class_id")
+  subjectId       String   @map("subject_id")
+  durationMinutes Int      @map("duration_minutes")
+  totalMarks      Decimal  @default(0) @map("total_marks") @db.Decimal(10, 2)
+  passingMarks    Decimal  @default(0) @map("passing_marks") @db.Decimal(10, 2)
+  questionCount   Int      @default(0) @map("question_count")
+  isPublished     Boolean  @default(false) @map("is_published")
+  createdBy       String?  @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  class             Class              @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject           Subject            @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdByUser     User?              @relation("ExaminationCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  examQuestions     ExamQuestion[]
+  examinationTopics ExaminationTopic[]
+  attempts          Attempt[]
+
+  @@index([classId, subjectId, isPublished])
+  @@map("examinations")
+}
+
+model ExaminationTopic {
+  examinationId String @map("examination_id") @db.Uuid
+  topicId       String @map("topic_id")
+
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  topic       Topic       @relation(fields: [topicId], references: [id], onDelete: Restrict)
+
+  @@id([examinationId, topicId])
+  @@index([topicId])
+  @@map("examination_topics")
+}
+
+model ExamQuestion {
+  examinationId String  @map("examination_id") @db.Uuid
+  questionId    String  @map("question_id") @db.Uuid
+  sortOrder     Int     @default(0) @map("sort_order")
+  marks         Decimal @default(1) @db.Decimal(10, 2)
+
+  examination Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([examinationId, questionId])
+  @@index([questionId])
+  @@map("exam_questions")
+}
+
+model Attempt {
+  id              String        @id @default(uuid()) @db.Uuid
+  studentId       String        @map("student_id") @db.Uuid
+  examinationId   String?       @map("examination_id") @db.Uuid
+  mode            AttemptMode
+  status          AttemptStatus @default(IN_PROGRESS)
+  attemptSnapshot Json          @map("attempt_snapshot")
+  idempotencyKey  String?       @map("idempotency_key")
+  startedAt       DateTime      @default(now()) @map("started_at") @db.Timestamptz(6)
+  submittedAt     DateTime?     @map("submitted_at") @db.Timestamptz(6)
+  scoredMarks     Decimal?      @map("scored_marks") @db.Decimal(10, 2)
+  totalMarks      Decimal?      @map("total_marks") @db.Decimal(10, 2)
+  passed          Boolean?
+  durationSeconds Int?          @map("duration_seconds")
+
+  student     User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  examination Examination? @relation(fields: [examinationId], references: [id], onDelete: Restrict)
+  answers     Answer[]
+
+  @@unique([studentId, idempotencyKey])
+  @@index([studentId, startedAt(sort: Desc)])
+  @@index([examinationId])
+  @@map("attempts")
+}
+
+model Answer {
+  id             String    @id @default(uuid()) @db.Uuid
+  attemptId      String    @map("attempt_id") @db.Uuid
+  questionId     String    @map("question_id") @db.Uuid
+  selectedAnswer String?   @map("selected_answer")
+  isCorrect      Boolean?  @map("is_correct")
+  marksAwarded   Decimal?  @map("marks_awarded") @db.Decimal(10, 2)
+  answeredAt     DateTime? @map("answered_at") @db.Timestamptz(6)
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@map("answers")
+}
+
+model Progress {
+  studentId       String   @map("student_id") @db.Uuid
+  subjectId       String   @map("subject_id")
+  masteryPercent  Int      @default(0) @map("mastery_percent")
+  drillsCompleted Int      @default(0) @map("drills_completed")
+  starsEarned     Int      @default(0) @map("stars_earned")
+  milestoneLabel  String?  @map("milestone_label")
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@id([studentId, subjectId])
+  @@index([studentId])
+  @@map("progress")
+}
+
+model StudentStats {
+  studentId          String    @id @map("student_id") @db.Uuid
+  stars              Int       @default(0)
+  learningPoints     Int       @default(0) @map("learning_points")
+  streakDays         Int       @default(0) @map("streak_days")
+  dailyGoalTarget    Int       @default(0) @map("daily_goal_target")
+  dailyGoalCompleted Int       @default(0) @map("daily_goal_completed")
+  lastCheckInDate    DateTime? @map("last_check_in_date") @db.Date
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("student_stats")
+}
+
+model Badge {
+  id          String  @id
+  name        String
+  description String?
+  icon        String?
+
+  studentBadges StudentBadge[]
+
+  @@map("badges")
+}
+
+model StudentBadge {
+  studentId String   @map("student_id") @db.Uuid
+  badgeId   String   @map("badge_id")
+  awardedAt DateTime @default(now()) @map("awarded_at") @db.Timestamptz(6)
+
+  student User  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  badge   Badge @relation(fields: [badgeId], references: [id], onDelete: Restrict)
+
+  @@id([studentId, badgeId])
+  @@map("student_badges")
+}
+
+model RecentActivity {
+  id           String   @id @default(uuid()) @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  subjectId    String?  @map("subject_id")
+  topicId      String?  @map("topic_id")
+  mode         String?
+  scoreText    String?  @map("score_text")
+  starsAwarded Int?     @map("stars_awarded")
+  occurredAt   DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+
+  student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, occurredAt(sort: Desc)])
+  @@map("recent_activities")
+}
+
+model Assignment {
+  id                 String           @id @default(uuid()) @db.Uuid
+  teacherId          String           @map("teacher_id") @db.Uuid
+  classId            String           @map("class_id")
+  subjectId          String           @map("subject_id")
+  topicId            String?          @map("topic_id")
+  title              String
+  description        String?
+  instructions       String?
+  type               AssignmentType   @default(HOMEWORK)
+  status             AssignmentStatus @default(DRAFT)
+  dueAt              DateTime?        @map("due_at") @db.Timestamptz(6)
+  closesAt           DateTime?        @map("closes_at") @db.Timestamptz(6)
+  totalMarks         Decimal?         @map("total_marks") @db.Decimal(10, 2)
+  maxFileSizeMb      Int              @default(20) @map("max_file_size_mb")
+  acceptedFileTypes  String[]         @map("accepted_file_types")
+  referenceMaterials String?          @map("reference_materials")
+  publishedAt        DateTime?        @map("published_at") @db.Timestamptz(6)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  teacher     User                   @relation("AssignmentCreator", fields: [teacherId], references: [id], onDelete: Cascade)
+  class       Class                  @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject     Subject                @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic       Topic?                 @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  attachments AssignmentAttachment[]
+  submissions AssignmentSubmission[]
+
+  @@index([teacherId, status, dueAt])
+  @@index([classId, subjectId])
+  @@map("assignments")
+}
+
+model AssignmentAttachment {
+  id           String   @id @default(uuid()) @db.Uuid
+  assignmentId String   @map("assignment_id") @db.Uuid
+  uploadedBy   String   @map("uploaded_by") @db.Uuid
+  fileName     String   @map("file_name")
+  storageKey   String   @unique @map("storage_key")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  uploader   User       @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+
+  @@index([assignmentId])
+  @@map("assignment_attachments")
+}
+
+model AssignmentSubmission {
+  id           String           @id @default(uuid()) @db.Uuid
+  assignmentId String           @map("assignment_id") @db.Uuid
+  studentId    String           @map("student_id") @db.Uuid
+  status       SubmissionStatus @default(IN_PROGRESS)
+  comments     String?
+  submittedAt  DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  isLate       Boolean          @default(false) @map("is_late")
+  grade        Decimal?         @db.Decimal(10, 2)
+  feedback     String?
+  gradedBy     String?          @map("graded_by") @db.Uuid
+  gradedAt     DateTime?        @map("graded_at") @db.Timestamptz(6)
+  returnedAt   DateTime?        @map("returned_at") @db.Timestamptz(6)
+  version      Int              @default(1)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  assignment   Assignment           @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      User                 @relation("AssignmentStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  gradedByUser User?                @relation("AssignmentGrader", fields: [gradedBy], references: [id], onDelete: SetNull)
+  files        SubmissionFile[]
+  feedbackLog  SubmissionFeedback[]
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId, status])
+  @@index([assignmentId, status])
+  @@map("assignment_submissions")
+}
+
+model SubmissionFile {
+  id           String   @id @default(uuid()) @db.Uuid
+  submissionId String   @map("submission_id") @db.Uuid
+  fileName     String   @map("file_name")
+  storageKey   String   @unique @map("storage_key")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  version      Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  submission AssignmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@map("submission_files")
+}
+
+model SubmissionFeedback {
+  id           String           @id @default(uuid()) @db.Uuid
+  submissionId String           @map("submission_id") @db.Uuid
+  teacherId    String           @map("teacher_id") @db.Uuid
+  grade        Decimal?         @db.Decimal(10, 2)
+  feedback     String
+  decision     FeedbackDecision
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  submission AssignmentSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  teacher    User                 @relation("SubmissionFeedbackTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId, createdAt(sort: Desc)])
+  @@map("submission_feedback")
+}
+
+model ClassSession {
+  id             String        @id @default(uuid()) @db.Uuid
+  classId        String        @map("class_id")
+  subjectId      String        @map("subject_id")
+  teacherId      String        @map("teacher_id") @db.Uuid
+  topicId        String?       @map("topic_id")
+  type           SessionType   @default(PHYSICAL)
+  status         SessionStatus @default(SCHEDULED)
+  title          String
+  description    String?
+  venue          String?
+  meetingUrl     String?       @map("meeting_url")
+  startsAt       DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime      @map("ends_at") @db.Timestamptz(6)
+  recurrenceRule String?       @map("recurrence_rule")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  teacher    User               @relation("SessionTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  class      Class              @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject    Subject            @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic      Topic?             @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  attendance AttendanceRecord[]
+
+  @@index([teacherId, startsAt])
+  @@index([classId, startsAt])
+  @@map("class_sessions")
+}
+
+model ClassSchedule {
+  id            String      @id @default(uuid()) @db.Uuid
+  classId       String      @map("class_id")
+  subjectId     String      @map("subject_id")
+  teacherId     String      @map("teacher_id") @db.Uuid
+  type          SessionType @default(PHYSICAL)
+  title         String
+  dayOfWeek     Int         @map("day_of_week")
+  startTime     String      @map("start_time")
+  endTime       String      @map("end_time")
+  timezone      String      @default("Africa/Lagos")
+  venue         String?
+  meetingUrl    String?     @map("meeting_url")
+  effectiveFrom DateTime?   @map("effective_from") @db.Date
+  effectiveTo   DateTime?   @map("effective_to") @db.Date
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  teacher User    @relation("ScheduleTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@index([teacherId, dayOfWeek])
+  @@index([classId, dayOfWeek])
+  @@map("class_schedules")
+}
+
+model AttendanceRecord {
+  id         String           @id @default(uuid()) @db.Uuid
+  sessionId  String           @map("session_id") @db.Uuid
+  studentId  String           @map("student_id") @db.Uuid
+  status     AttendanceStatus
+  note       String?
+  recordedBy String           @map("recorded_by") @db.Uuid
+  recordedAt DateTime         @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  session  ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student  User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  recorder User         @relation("AttendanceRecorder", fields: [recordedBy], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId, recordedAt(sort: Desc)])
+  @@map("attendance_records")
+}
+
+model LearningMaterial {
+  id          String   @id @default(uuid()) @db.Uuid
+  teacherId   String   @map("teacher_id") @db.Uuid
+  classId     String   @map("class_id")
+  subjectId   String   @map("subject_id")
+  topicId     String?  @map("topic_id")
+  title       String
+  description String?
+  fileName    String   @map("file_name")
+  storageKey  String   @unique @map("storage_key")
+  mimeType    String   @map("mime_type")
+  sizeBytes   Int      @map("size_bytes")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  teacher User    @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic   Topic?  @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([teacherId, createdAt])
+  @@index([classId, subjectId])
+  @@map("learning_materials")
+}
+
+model ClassMessage {
+  id        String   @id @default(uuid()) @db.Uuid
+  classId   String   @map("class_id")
+  subjectId String?  @map("subject_id")
+  teacherId String   @map("teacher_id") @db.Uuid
+  title     String
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  class   Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  teacher User     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([classId, createdAt(sort: Desc)])
+  @@map("class_messages")
+}
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  userId     String           @map("user_id") @db.Uuid
+  type       NotificationType
+  title      String
+  message    String
+  entityType String?          @map("entity_type")
+  entityId   String?          @map("entity_id")
+  readAt     DateTime?        @map("read_at") @db.Timestamptz(6)
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model Session {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash")
+  csrfTokenHash String    @map("csrf_token_hash")
+  ip            String?
+  userAgent     String?   @map("user_agent")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model ContactEnquiry {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  email     String
+  subject   String?
+  message   String
+  status    String   @default("new")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("contact_enquiries")
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  updatedByUser User? @relation("SettingsUpdater", fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@map("platform_settings")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id")
+  metadata   Json?
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt(sort: Desc)])
+  @@index([actorId])
+  @@map("audit_logs")
+}

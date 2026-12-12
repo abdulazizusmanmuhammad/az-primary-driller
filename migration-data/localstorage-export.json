@@ -1,0 +1,137 @@
+{
+  "metadata": {
+    "exportedAt": "2026-12-09T20:41:42.903Z",
+    "sourceUrl": "http://localhost:5173/az-primary-driller/",
+    "origin": "http://localhost:5173",
+    "storageKeys": {
+      "USERS": "azpd_users",
+      "SESSION": "azpd_session",
+      "STUDENT_PROGRESS": "azpd_student_progress",
+      "CLASSES": "azpd_classes",
+      "SUBJECTS": "azpd_subjects",
+      "TOPICS": "azpd_topics",
+      "CONTACT_ENQUIRIES": "az_primary_drill_contact_enquiries",
+      "TEACHER_APPLICATIONS": "azpd_teacher_applications",
+      "QUESTIONS": "azpd_questions",
+      "EXAMINATIONS": "azpd_examinations",
+      "EXAM_QUESTIONS": "azpd_exam_questions",
+      "STUDENT_ATTEMPTS": "azpd_student_attempts",
+      "STUDENT_ANSWERS": "azpd_student_answers"
+    }
+  },
+  "data": {
+    "USERS": [
+      {
+        "id": "demo-student-1",
+        "name": "Tunde Adeyemi",
+        "email": "student@azprimary.demo",
+        "password": "demo123",
+        "role": "student",
+        "classId": "primary-4",
+        "className": "Primary 4",
+        "schoolName": "Sunrise Model Primary School (Demo)",
+        "parentId": "demo-parent-1",
+        "isDemo": true,
+        "createdAt": "2026-01-10T09:00:00.000Z"
+      },
+      {
+        "id": "demo-student-2",
+        "name": "Zainab Musa",
+        "email": "zainab@azprimary.demo",
+        "password": "demo123",
+        "role": "student",
+        "classId": "primary-2",
+        "className": "Primary 2",
+        "schoolName": "Sunrise Model Primary School (Demo)",
+        "parentId": "demo-parent-1",
+        "isDemo": true,
+        "createdAt": "2026-01-12T09:00:00.000Z"
+      },
+      {
+        "id": "demo-parent-1",
+        "name": "Mrs. Ngozi Adeyemi",
+        "email": "parent@azprimary.demo",
+        "password": "demo123",
+        "role": "parent",
+        "linkedStudentIds": [
+          "demo-student-1",
+          "demo-student-2"
+        ],
+        "isDemo": true,
+        "createdAt": "2026-01-10T09:05:00.000Z"
+      },
+      {
+        "id": "demo-teacher-1",
+        "name": "Mr. Ibrahim Danjuma",
+        "email": "teacher@azprimary.demo",
+        "password": "demo123",
+        "role": "teacher",
+        "assignedClassIds": [
+          "primary-3",
+          "primary-4",
+          "primary-5"
+        ],
+        "specialtySubject": "Mathematics & Quantitative Reasoning",
+        "approvalStatus": "approved",
+        "approvedAt": "2026-01-08T10:00:00.000Z",
+        "approvedBy": "demo-admin-1",
+        "applicationId": "app-demo-teacher-1",
+        "isDemo": true,
+        "createdAt": "2026-01-08T08:00:00.000Z"
+      },
+      {
+        "id": "demo-admin-1",
+        "name": "Dr. Funke Okafor",
+        "email": "admin@azprimary.demo",
+        "password": "demo123",
+        "role": "admin",
+        "title": "Curriculum & Platform Lead",
+        "isDemo": true,
+        "createdAt": "2026-01-05T08:00:00.000Z"
+      }
+    ],
+    "TEACHER_APPLICATIONS": [
+      {
+        "id": "app-demo-teacher-1",
+        "userId": "demo-teacher-1",
+        "name": "Mr. Ibrahim Danjuma",
+        "email": "teacher@azprimary.demo",
+        "phone": "08012345678",
+        "schoolName": "Sunrise Model Primary School (Demo)",
+        "experience": "5–10 years",
+        "subjectsTaught": [
+          "mathematics",
+          "quantitative-reasoning"
+        ],
+        "classLevels": [
+          "primary-3",
+          "primary-4",
+          "primary-5"
+        ],
+        "status": "approved",
+        "submittedAt": "2026-01-08T08:00:00.000Z",
+        "decidedAt": "2026-01-08T10:00:00.000Z",
+        "decidedBy": "demo-admin-1",
+        "decisionNote": "Verified credentials. Welcome aboard."
+      }
+    ]
+  },
+  "missing": [
+    "SESSION",
+    "STUDENT_PROGRESS",
+    "CLASSES",
+    "SUBJECTS",
+    "TOPICS",
+    "CONTACT_ENQUIRIES",
+    "QUESTIONS",
+    "EXAMINATIONS",
+    "EXAM_QUESTIONS",
+    "STUDENT_ATTEMPTS",
+    "STUDENT_ANSWERS"
+  ],
+  "invalid": [],
+  "localStorageKeys": [
+    "azpd_teacher_applications",
+    "azpd_users"
+  ]
+}

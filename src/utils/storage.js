@@ -11,6 +11,11 @@ export const STORAGE_KEYS = {
   TOPICS: 'azpd_topics',
   CONTACT_ENQUIRIES: 'az_primary_drill_contact_enquiries',
   TEACHER_APPLICATIONS: 'azpd_teacher_applications',
+  QUESTIONS: 'azpd_questions',
+  EXAMINATIONS: 'azpd_examinations',
+  EXAM_QUESTIONS: 'azpd_exam_questions',
+  STUDENT_ATTEMPTS: 'azpd_student_attempts',
+  STUDENT_ANSWERS: 'azpd_student_answers',
 };
 
 export function readStorage(key, fallback = null) {

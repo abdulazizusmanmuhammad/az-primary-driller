@@ -1,0 +1,81 @@
+.teacher-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.teacher-page-header h1 {
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.teacher-page-header p {
+  max-width: 70ch;
+  margin-bottom: 0;
+}
+
+.teacher-page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.teacher-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-top: 4px solid var(--color-primary);
+}
+
+.teacher-stat--secondary {
+  border-top-color: var(--color-secondary);
+}
+
+.teacher-stat--warning {
+  border-top-color: var(--color-warning);
+}
+
+.teacher-stat--danger {
+  border-top-color: var(--color-danger);
+}
+
+.teacher-stat__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-family: var(--font-heading);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.teacher-stat strong {
+  font-family: var(--font-heading);
+  font-size: var(--text-3xl);
+  line-height: 1;
+}
+
+.teacher-stat__hint {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.teacher-file-links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+}
+
+.teacher-file-links span {
+  color: var(--color-text-muted);
+}
+
+.ui-badge--info {
+  background-color: var(--color-info-soft);
+  color: #0369a1;
+}

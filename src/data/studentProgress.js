@@ -1,4 +1,138 @@
+import { ACHIEVEMENT_BADGES } from './achievements';
 import { SUBJECT_CATALOG } from './curriculumPreview';
+
+const MODE_LABELS = {
+  practice: 'Practice Mode',
+  challenge: 'Topic Challenge',
+  exam: 'Mock Examination',
+};
+
+const MILESTONE_THRESHOLDS = [
+  { min: 85, label: 'Gold Scholar' },
+  { min: 70, label: 'Silver Scholar' },
+  { min: 50, label: 'Rising Star' },
+  { min: 25, label: 'Explorer' },
+  { min: 1, label: 'Getting Started' },
+];
+
+export function milestoneLabelFor(masteryPercent) {
+  const match = MILESTONE_THRESHOLDS.find((threshold) => masteryPercent >= threshold.min);
+  return match ? match.label : 'Ready to Start';
+}
+
+function subjectNameFor(subjectId) {
+  const subject = SUBJECT_CATALOG.find((item) => item.id === subjectId);
+  return subject ? subject.name : subjectId;
+}
+
+/**
+ * Applies a completed learning attempt to a student's progress snapshot.
+ * Pure function: returns a new progress object without mutating the input.
+ */
+export function applyAttemptToProgress(current, attempt) {
+  const base = current || createInitialStudentProgress(attempt.studentId);
+  if ((base.recentActivities || []).some((activity) => activity.id === attempt.id)) {
+    return base;
+  }
+  const total = Math.max(1, attempt.totalQuestions || attempt.questionIds?.length || 0);
+  const correct = attempt.correctCount || 0;
+  const percent = attempt.scorePercent ?? Math.round((correct / total) * 100);
+  const stars = attempt.starsEarned ?? Math.round((percent / 100) * 5);
+
+  const progress = {
+    ...base,
+    subjectProgress: { ...(base.subjectProgress || {}) },
+    unlockedBadgeIds: [...(base.unlockedBadgeIds || [])],
+    recentActivities: [...(base.recentActivities || [])],
+  };
+
+  progress.stars = (progress.stars || 0) + stars;
+  progress.learningPoints =
+    (progress.learningPoints || 0) + stars * 10 + (attempt.mode === 'exam' ? 20 : 0);
+  progress.dailyGoalCompleted = (progress.dailyGoalCompleted || 0) + total;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const lastRaw = progress.lastCheckInDate;
+  const last =
+    typeof lastRaw === 'string' && /^\d{4}-\d{2}-\d{2}/.test(lastRaw)
+      ? lastRaw.slice(0, 10)
+      : null;
+  if (last === today) {
+    // Already checked in today — keep the existing streak.
+  } else if (last) {
+    const lastDate = new Date(`${last}T00:00:00`);
+    const todayDate = new Date(`${today}T00:00:00`);
+    const dayGap = Math.round((todayDate - lastDate) / 86400000);
+    progress.streakDays = dayGap === 1 ? (progress.streakDays || 0) + 1 : 1;
+  } else {
+    progress.streakDays = 1;
+  }
+  progress.lastCheckInDate = today;
+
+  if (attempt.subjectId) {
+    const prev = progress.subjectProgress[attempt.subjectId] || {
+      masteryPercent: 0,
+      drillsCompleted: 0,
+      starsEarned: 0,
+      milestoneLabel: 'Ready to Start',
+    };
+    const drills = prev.drillsCompleted || 0;
+    const mastery = Math.round(((prev.masteryPercent || 0) * drills + percent) / (drills + 1));
+    progress.subjectProgress[attempt.subjectId] = {
+      ...prev,
+      masteryPercent: mastery,
+      drillsCompleted: drills + 1,
+      starsEarned: (prev.starsEarned || 0) + stars,
+      milestoneLabel: milestoneLabelFor(mastery),
+    };
+  }
+
+  const unlocked = new Set(progress.unlockedBadgeIds);
+  function unlock(badgeId) {
+    if (unlocked.has(badgeId)) return;
+    unlocked.add(badgeId);
+    const badge = ACHIEVEMENT_BADGES.find((item) => item.id === badgeId);
+    if (badge) progress.learningPoints += badge.pointsReward;
+  }
+
+  unlock('badge-first-drill');
+  if (progress.stars >= 15) unlock('badge-five-stars');
+  if ((progress.streakDays || 0) >= 3) unlock('badge-streak-3');
+  if ((progress.dailyGoalCompleted || 0) >= (progress.dailyGoalTarget || 15)) {
+    unlock('badge-daily-goal');
+  }
+  if ((progress.subjectProgress.mathematics?.masteryPercent || 0) >= 50) {
+    unlock('badge-maths-explorer');
+  }
+  if ((progress.subjectProgress.english?.masteryPercent || 0) >= 50) {
+    unlock('badge-english-buddy');
+  }
+  if ((progress.subjectProgress['basic-science']?.drillsCompleted || 0) >= 1) {
+    unlock('badge-science-curious');
+  }
+  if (attempt.mode === 'exam') unlock('badge-exam-ready');
+  progress.unlockedBadgeIds = [...unlocked];
+
+  const activity = {
+    id: attempt.id,
+    subjectName: attempt.subjectName || subjectNameFor(attempt.subjectId) || 'Learning',
+    topic: attempt.topicTitle || attempt.examTitle || 'Practice',
+    mode: MODE_LABELS[attempt.mode] || 'Practice Mode',
+    scoreText: `${correct} / ${total} (${percent}%)`,
+    starsAwarded: stars,
+    dateLabel: new Date(attempt.completedAt || Date.now()).toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }),
+  };
+  progress.recentActivities = [
+    activity,
+    ...progress.recentActivities.filter((item) => item.id !== activity.id),
+  ].slice(0, 10);
+
+  return progress;
+}
 
 /**
  * Creates a clean zero-progress structure for newly registered pupils.

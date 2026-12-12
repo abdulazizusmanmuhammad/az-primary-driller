@@ -8,7 +8,6 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -219,6 +218,15 @@ export default function TopicSelectionPage() {
                   <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
                     Untimed learning with instant feedback and explanations.
                   </p>
+                  <Button
+                    to={ROUTES.STUDENT_PRACTICE.replace(':classId', activeClass.id)
+                      .replace(':subjectId', activeSubject.id)
+                      .replace(':topicId', activeTopic.id)}
+                    variant="primary"
+                    size="sm"
+                  >
+                    Start Practice
+                  </Button>
                 </div>
 
                 <div className="topic-mode-box">
@@ -227,8 +235,17 @@ export default function TopicSelectionPage() {
                     Topic Challenge
                   </div>
                   <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
-                    Focused quiz dedicated specifically to {activeTopic.title}.
+                    Scored quiz dedicated specifically to {activeTopic.title}, with answers revealed at the end.
                   </p>
+                  <Button
+                    to={ROUTES.STUDENT_CHALLENGE.replace(':classId', activeClass.id)
+                      .replace(':subjectId', activeSubject.id)
+                      .replace(':topicId', activeTopic.id)}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    Start Challenge
+                  </Button>
                 </div>
 
                 <div className="topic-mode-box">
@@ -237,16 +254,12 @@ export default function TopicSelectionPage() {
                     Examination Mode
                   </div>
                   <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
-                    Timed exam simulator with question navigation &amp; review.
+                    Timed exam simulator. Published mock exams are available on your dashboard.
                   </p>
+                  <Button to={ROUTES.STUDENT_EXAMS} variant="outline" size="sm">
+                    View Mock Exams
+                  </Button>
                 </div>
-              </div>
-
-              <div style={{ marginTop: 'var(--space-4)' }}>
-                <Alert variant="info" title="Question Bank & Interactive Engine Next (Phases 6–7)">
-                  The structured question bank and interactive Practice / Examination engine will plug
-                  directly into <strong>{activeTopic.title}</strong> in Phases 6 and 7.
-                </Alert>
               </div>
             </Card>
           )}

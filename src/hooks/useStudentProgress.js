@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   createInitialStudentProgress,
   DEMO_STUDENT_PROGRESS,
@@ -22,6 +22,10 @@ export function useStudentProgress(studentId) {
     (studentId && DEMO_STUDENT_PROGRESS[studentId]) ||
     createInitialStudentProgress(studentId || 'guest');
 
+  useEffect(() => {
+    writeStorage(STORAGE_KEYS.STUDENT_PROGRESS, progressMap);
+  }, [progressMap]);
+
   const saveStudentUpdate = useCallback(
     (updater) => {
       if (!studentId) return;
@@ -32,9 +36,7 @@ export function useStudentProgress(studentId) {
           DEMO_STUDENT_PROGRESS[studentId] ||
           createInitialStudentProgress(studentId);
         const updated = updater(current);
-        const nextMap = { ...latestMap, [studentId]: updated };
-        writeStorage(STORAGE_KEYS.STUDENT_PROGRESS, nextMap);
-        return nextMap;
+        return { ...latestMap, [studentId]: updated };
       });
     },
     [studentId]
@@ -58,6 +60,7 @@ export function useStudentProgress(studentId) {
 
   return {
     progress: studentProgress,
+    saveStudentUpdate,
     setDailyGoalTarget,
     refreshFromStorage,
   };

@@ -220,3 +220,78 @@
   border: 1px solid var(--color-border);
   font-size: var(--text-sm);
 }
+
+/* Admin toolbars (reused search + status filters) */
+.curriculum-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.curriculum-search {
+  position: relative;
+  min-width: 240px;
+  flex: 1;
+  max-width: 360px;
+}
+
+.curriculum-search__icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.curriculum-search__input {
+  width: 100%;
+  padding: 0.65rem 2.4rem 0.65rem 2.45rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  font-size: var(--text-sm);
+}
+
+.curriculum-search__input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-ring);
+}
+
+.curriculum-search__clear {
+  position: absolute;
+  right: 0.55rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.curriculum-search__clear:hover {
+  background-color: var(--color-border);
+}
+
+.refresh-icon {
+  transition: transform var(--transition-fast);
+}
+
+.refresh-icon--spinning {
+  animation: azpd-spin 0.8s linear infinite;
+}
+
+@keyframes azpd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

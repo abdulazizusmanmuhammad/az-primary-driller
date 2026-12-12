@@ -1,6 +1,18 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Award, Home, LogOut, Sparkles, UserCheck } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  CalendarCheck2,
+  CalendarDays,
+  ClipboardList,
+  FileCheck2,
+  FolderOpen,
+  History,
+  Home,
+  LogOut,
+  UserCheck,
+} from 'lucide-react';
 import RoleSwitcherBar from '../components/auth/RoleSwitcherBar';
 import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
@@ -42,8 +54,71 @@ export default function StudentLayout() {
                 `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
               }
             >
-              <Sparkles size={16} aria-hidden="true" />
-              Dashboard
+              <Home size={16} aria-hidden="true" />
+              Home
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_CLASSES}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <BookOpen size={16} aria-hidden="true" />
+              Learn
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_EXAMS}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <FileCheck2 size={16} aria-hidden="true" />
+              My Exams
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_ASSIGNMENTS}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <ClipboardList size={16} aria-hidden="true" />
+              Assignments
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_SCHEDULE}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <CalendarDays size={16} aria-hidden="true" />
+              Schedule
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_MATERIALS}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <FolderOpen size={16} aria-hidden="true" />
+              Materials
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_ATTENDANCE}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <CalendarCheck2 size={16} aria-hidden="true" />
+              Attendance
+            </NavLink>
+            <NavLink
+              to={ROUTES.STUDENT_HISTORY}
+              className={({ isActive }) =>
+                `student-nav__link ${isActive ? 'student-nav__link--active' : ''}`.trim()
+              }
+            >
+              <History size={16} aria-hidden="true" />
+              My Results
             </NavLink>
             <NavLink
               to={ROUTES.STUDENT_ACHIEVEMENTS}
@@ -52,7 +127,7 @@ export default function StudentLayout() {
               }
             >
               <Award size={16} aria-hidden="true" />
-              Badges
+              Achievements
             </NavLink>
             <NavLink
               to={ROUTES.STUDENT_PROFILE}
@@ -61,12 +136,8 @@ export default function StudentLayout() {
               }
             >
               <UserCheck size={16} aria-hidden="true" />
-              Profile
+              My Profile
             </NavLink>
-            <Link to={ROUTES.HOME} className="student-nav__link">
-              <Home size={16} aria-hidden="true" />
-              Public Home
-            </Link>
           </nav>
 
           <div className="student-user-actions">

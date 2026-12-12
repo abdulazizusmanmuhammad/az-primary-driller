@@ -8,9 +8,13 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "data:export": "node scripts/export-localstorage.mjs",
+    "data:check": "node scripts/check-localstorage-export.mjs"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
+    "bcryptjs": "^3.0.3",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -24,6 +28,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
+    "playwright-core": "^1.65.2",
     "vite": "^8.4.1"
   }
 }

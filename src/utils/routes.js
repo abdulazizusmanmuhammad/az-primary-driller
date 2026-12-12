@@ -20,6 +20,7 @@ export const ROUTES = {
 
   // Teacher application
   TEACHER_REGISTER: '/teacher/register',
+  PARENT_LOGIN: '/parent/login',
 
   // Student workspace (dashboard is the index)
   STUDENT_DASHBOARD: '/student',
@@ -28,14 +29,65 @@ export const ROUTES = {
   STUDENT_TOPICS: '/student/topics',
   STUDENT_ACHIEVEMENTS: '/student/achievements',
   STUDENT_PROFILE: '/student/profile',
+  STUDENT_EXAMS: '/student/exams',
 
   // Parent workspace
   PARENT_DASHBOARD: '/parent',
+  PARENT_CHILDREN: '/parent/children',
+  PARENT_CHILD_PROFILE: '/parent/children/:studentId',
+  PARENT_PROFILE: '/parent/profile',
 
   // Teacher workspace
   TEACHER_DASHBOARD: '/teacher',
+  TEACHER_CLASSES: '/teacher/classes',
+  TEACHER_ASSIGNMENTS: '/teacher/assignments',
+  TEACHER_ASSIGNMENT_DETAIL: '/teacher/assignments/:assignmentId',
+  TEACHER_SUBMISSIONS: '/teacher/submissions',
+  TEACHER_LIVE_CLASSES: '/teacher/live-classes',
+  TEACHER_SCHEDULE: '/teacher/schedule',
+  TEACHER_ATTENDANCE: '/teacher/attendance',
+  TEACHER_MATERIALS: '/teacher/materials',
+  TEACHER_PERFORMANCE: '/teacher/performance',
+  TEACHER_MESSAGES: '/teacher/messages',
+  TEACHER_PROFILE: '/teacher/profile',
+
+  // Student classroom tools
+  STUDENT_ASSIGNMENTS: '/student/assignments',
+  STUDENT_ASSIGNMENT_DETAIL: '/student/assignments/:assignmentId',
+  STUDENT_SCHEDULE: '/student/schedule',
+  STUDENT_MATERIALS: '/student/materials',
+  STUDENT_ATTENDANCE: '/student/attendance',
 
   // Admin workspace
   ADMIN_DASHBOARD: '/admin',
   ADMIN_APPLICATIONS: '/admin/applications',
+
+  // Admin User Management
+  ADMIN_USERS: '/admin/users',
+  ADMIN_USER_DETAIL: '/admin/users/:userId',
+
+  // Admin Teacher Management
+  ADMIN_TEACHERS: '/admin/teachers',
+  ADMIN_TEACHER_DETAIL: '/admin/teachers/:teacherId',
+
+  // Admin Curriculum Management
+  ADMIN_CURRICULUM: '/admin/curriculum',
+
+  // Admin Question Bank
+  ADMIN_QUESTIONS: '/admin/questions',
+  ADMIN_QUESTION_DETAIL: '/admin/questions/:questionId',
+
+  // Admin Examination Management
+  ADMIN_EXAMINATIONS: '/admin/examinations',
+  ADMIN_EXAMINATION_DETAIL: '/admin/examinations/:examId',
+
+  // Admin Reports & Analytics
+  ADMIN_REPORTS: '/admin/reports',
+
+  // Student Learning Engine
+  STUDENT_PRACTICE: '/student/practice/:classId/:subjectId/:topicId',
+  STUDENT_CHALLENGE: '/student/challenge/:classId/:subjectId/:topicId',
+  STUDENT_EXAM: '/student/exam/:examId',
+  STUDENT_RESULTS: '/student/results/:attemptId',
+  STUDENT_HISTORY: '/student/history',
 };

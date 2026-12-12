@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Lock, LogIn, Shield } from 'lucide-react';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
@@ -40,8 +40,7 @@ export default function AdminLoginPage() {
 
   // Already logged in as admin → go straight to dashboard
   if (currentUser?.role === USER_ROLES.ADMIN) {
-    navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
-    return null;
+    return <Navigate to={ROUTES.ADMIN_DASHBOARD} replace />;
   }
 
   function handleChange(e) {
@@ -51,23 +50,23 @@ export default function AdminLoginPage() {
     if (authError) setAuthError('');
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = login(form);
+    const result = await login(form);
     if (!result.ok) { setAuthError(result.error); return; }
 
-    if (result.role !== USER_ROLES.ADMIN) {
+    if ((result.user?.role ?? result.role) !== USER_ROLES.ADMIN) {
       setAuthError('This login is for administrators only. Please use the correct portal for your role.');
       return;
     }
     navigate(fromPath, { replace: true });
   }
 
-  function handleDemoLogin() {
-    const result = loginAsDemoRole(USER_ROLES.ADMIN);
+  async function handleDemoLogin() {
+    const result = await loginAsDemoRole(USER_ROLES.ADMIN);
     if (result.ok) navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
   }
 
