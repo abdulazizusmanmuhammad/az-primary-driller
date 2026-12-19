@@ -1,23 +1,76 @@
-import { useCallback, useState } from 'react';
-import { readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
-import { SEED_QUESTIONS } from '../data/questions';
-
-function loadOrSeedQuestions() {
-  const stored = readStorage(STORAGE_KEYS.QUESTIONS, null);
-  if (Array.isArray(stored) && stored.length > 0) {
-    return stored;
-  }
-  writeStorage(STORAGE_KEYS.QUESTIONS, SEED_QUESTIONS);
-  return SEED_QUESTIONS;
-}
+import { useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
+import { ROUTES } from '../utils/routes';
 
 export function useQuestions() {
-  const [questions, setQuestions] = useState(loadOrSeedQuestions);
+  const queryClient = useQueryClient();
 
-  const refreshFromStorage = useCallback(() => {
-    const stored = readStorage(STORAGE_KEYS.QUESTIONS, null);
-    setQuestions(Array.isArray(stored) ? stored : SEED_QUESTIONS);
-  }, []);
+  const { data: questions = [], isLoading, refetch } = useQuery({
+    queryKey: ['questions'],
+    queryFn: async () => {
+      const { questions: qs } = await api.get('/api/questions');
+      return qs;
+    },
+  });
+
+  const saveQuestionMutation = useMutation({
+    mutationFn: async (question) => {
+      if (question.id) {
+        const { question: updated } = await api.patch(`/api/questions/${question.id}`, {
+          classId: question.classId,
+          subjectId: question.subjectId,
+          topicId: question.topicId,
+          type: question.type,
+          prompt: question.prompt,
+          options: question.options,
+          correctAnswer: question.correctAnswer,
+          explanation: question.explanation,
+          difficulty: question.difficulty,
+          isPublished: question.isPublished,
+        });
+        return updated;
+      }
+      const { question: created } = await api.post('/api/questions', {
+        classId: question.classId,
+        subjectId: question.subjectId,
+        topicId: question.topicId,
+        type: question.type,
+        prompt: question.prompt,
+        options: question.options,
+        correctAnswer: question.correctAnswer,
+        explanation: question.explanation,
+        difficulty: question.difficulty,
+        isPublished: question.isPublished,
+      });
+      return created;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
+    },
+  });
+
+  const deleteQuestionMutation = useMutation({
+    mutationFn: async (id) => {
+      await api.delete(`/api/questions/${id}`);
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
+    },
+  });
+
+  const publishQuestionMutation = useMutation({
+    mutationFn: async ({ id, isPublished }) => {
+      const { question: updated } = await api.patch(`/api/questions/${id}`, {
+        isPublished,
+      });
+      return updated;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
+    },
+  });
 
   const getQuestionsByTopic = useCallback(
     (topicId, includeUnpublished = false) =>
@@ -41,38 +94,33 @@ export function useQuestions() {
 
   const saveQuestion = useCallback(
     (question) => {
-      const next = question.id
-        ? questions.map((q) => (q.id === question.id ? { ...question, updatedAt: new Date().toISOString() } : q))
-        : [...questions, { ...question, id: `q-${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }];
-      setQuestions(next);
-      writeStorage(STORAGE_KEYS.QUESTIONS, next);
-      return next.find((q) => q.id === question.id) || next[next.length - 1];
+      saveQuestionMutation.mutate(question);
+      return saveQuestionMutation.data || question;
     },
-    [questions]
+    [saveQuestionMutation]
   );
 
   const deleteQuestion = useCallback(
     (id) => {
-      const next = questions.filter((q) => q.id !== id);
-      setQuestions(next);
-      writeStorage(STORAGE_KEYS.QUESTIONS, next);
+      deleteQuestionMutation.mutate(id);
     },
-    [questions]
+    [deleteQuestionMutation]
   );
 
   const publishQuestion = useCallback(
     (id, isPublished) => {
-      const next = questions.map((q) =>
-        q.id === id ? { ...q, isPublished, updatedAt: new Date().toISOString() } : q
-      );
-      setQuestions(next);
-      writeStorage(STORAGE_KEYS.QUESTIONS, next);
+      publishQuestionMutation.mutate({ id, isPublished });
     },
-    [questions]
+    [publishQuestionMutation]
   );
+
+  const refreshFromStorage = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   return {
     questions,
+    isLoading,
     getQuestionsByTopic,
     getPublishedQuestionsByTopic,
     getQuestionById,

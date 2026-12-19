@@ -13,11 +13,17 @@ const ALL_ROLES = [
 ];
 
 /**
- * Prototype demo navigation strip for switching between all 4 user roles and resetting demo data.
+ * Demo navigation strip for switching between all 4 user roles and resetting demo data.
+ * Only available in development mode to prevent privilege escalation in production.
  */
 export default function RoleSwitcherBar({ onResetComplete }) {
   const { currentUser, loginAsDemoRole, resetDemoData } = useAuth();
   const navigate = useNavigate();
+
+  // Only render in development mode — never in production
+  if (import.meta.env.DEV !== true) {
+    return null;
+  }
 
   async function handleSwitchRole(role) {
     const res = await loginAsDemoRole(role);
@@ -37,7 +43,7 @@ export default function RoleSwitcherBar({ onResetComplete }) {
     <div className="role-switcher" role="region" aria-label="Demo role switcher">
       <span className="role-switcher__label">
         <Compass size={15} aria-hidden="true" />
-        Demo Role Switcher:
+        Demo Role Switcher (Dev Only):
       </span>
 
       <div className="role-switcher__controls">

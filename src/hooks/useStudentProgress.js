@@ -1,65 +1,87 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  createInitialStudentProgress,
-  DEMO_STUDENT_PROGRESS,
-} from '../data/studentProgress';
-import { readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
-
-function loadAllProgressMap() {
-  const stored = readStorage(STORAGE_KEYS.STUDENT_PROGRESS, null);
-  if (stored && typeof stored === 'object') {
-    return stored;
-  }
-  writeStorage(STORAGE_KEYS.STUDENT_PROGRESS, DEMO_STUDENT_PROGRESS);
-  return DEMO_STUDENT_PROGRESS;
-}
+import { useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
 
 export function useStudentProgress(studentId) {
-  const [progressMap, setProgressMap] = useState(loadAllProgressMap);
+  const queryClient = useQueryClient();
 
-  const studentProgress =
-    (studentId && progressMap[studentId]) ||
-    (studentId && DEMO_STUDENT_PROGRESS[studentId]) ||
-    createInitialStudentProgress(studentId || 'guest');
-
-  useEffect(() => {
-    writeStorage(STORAGE_KEYS.STUDENT_PROGRESS, progressMap);
-  }, [progressMap]);
-
-  const saveStudentUpdate = useCallback(
-    (updater) => {
-      if (!studentId) return;
-      setProgressMap((prev) => {
-        const latestMap = readStorage(STORAGE_KEYS.STUDENT_PROGRESS, prev) || prev;
-        const current =
-          latestMap[studentId] ||
-          DEMO_STUDENT_PROGRESS[studentId] ||
-          createInitialStudentProgress(studentId);
-        const updated = updater(current);
-        return { ...latestMap, [studentId]: updated };
-      });
+  const { data: progressData, isLoading, refetch } = useQuery({
+    queryKey: ['studentProgress', studentId],
+    queryFn: async () => {
+      const { progress, stats, badges, activities } = await api.get('/api/student/progress');
+      return { progress, stats, badges, activities };
     },
-    [studentId]
-  );
+    enabled: Boolean(studentId),
+  });
+
+  const setDailyGoalTargetMutation = useMutation({
+    mutationFn: async (target) => {
+      await api.patch('/api/student/profile', { dailyGoalTarget: target });
+      return target;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['studentProgress', studentId] });
+    },
+  });
+
+  const studentProgress = progressData?.progress?.find((p) => p.studentId === studentId) || {
+    studentId: studentId || 'guest',
+    masteryPercent: 0,
+    drillsCompleted: 0,
+    starsEarned: 0,
+    milestoneLabel: 'Ready to Start',
+  };
+
+  const stats = progressData?.stats || null;
+  const badges = progressData?.badges || [];
+  const activities = progressData?.activities || [];
+
+  const saveStudentUpdate = useCallback(() => {
+    // Progress updates are handled server-side via exam submission
+  }, []);
 
   const setDailyGoalTarget = useCallback(
     (target) => {
       const numericTarget = Number(target);
       if (!Number.isFinite(numericTarget) || numericTarget < 5) return;
-      saveStudentUpdate((current) => ({
-        ...current,
-        dailyGoalTarget: numericTarget,
-      }));
+      setDailyGoalTargetMutation.mutate(numericTarget);
     },
-    [saveStudentUpdate]
+    [setDailyGoalTargetMutation]
   );
 
   const refreshFromStorage = useCallback(() => {
-    setProgressMap(loadAllProgressMap());
-  }, []);
+    refetch();
+  }, [refetch]);
 
   return {
-    progress: studentProgress,
+    progress: {
+      ...studentProgress,
+      stars: stats?.stars || 0,
+      learningPoints: stats?.learningPoints || 0,
+      streakDays: stats?.streakDays || 0,
+      dailyGoalTarget: stats?.dailyGoalTarget || 15,
+      dailyGoalCompleted: stats?.dailyGoalCompleted || 0,
+      lastCheckInDate: stats?.lastCheckInDate || null,
+      unlockedBadgeIds: badges.map((b) => b.id),
+      subjectProgress: Object.fromEntries(
+        progressData?.progress?.map((p) => [p.subjectId, {
+          masteryPercent: p.masteryPercent,
+          drillsCompleted: p.drillsCompleted,
+          starsEarned: p.starsEarned,
+          milestoneLabel: p.milestoneLabel,
+        }]) || []
+      ),
+      recentActivities: activities.map((a) => ({
+        id: a.id,
+        subjectName: a.subjectId || 'Learning',
+        topic: a.topicId || 'Practice',
+        mode: a.mode || 'Practice Mode',
+        scoreText: a.scoreText || '0 / 0 (0%)',
+        starsAwarded: a.starsAwarded || 0,
+        dateLabel: new Date(a.occurredAt).toLocaleDateString('en-GB'),
+      })),
+    },
+    isLoading,
     saveStudentUpdate,
     setDailyGoalTarget,
     refreshFromStorage,

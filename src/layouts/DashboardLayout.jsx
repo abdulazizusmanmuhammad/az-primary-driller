@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
 import RoleSwitcherBar from '../components/auth/RoleSwitcherBar';
+import NotificationBell from '../components/notifications/NotificationBell';
 import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
@@ -111,9 +112,10 @@ export default function DashboardLayout({ portalTitle, navItems }) {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexShrink: 0 }}>
+            <NotificationBell />
             <Badge variant="primary">{ROLE_LABELS[currentUser?.role]}</Badge>
-            <span style={{ fontSize: 'var(--text-sm)', fontWeight: 700 }}>{currentUser?.name}</span>
+            <span className="hide-on-xs" style={{ fontSize: 'var(--text-sm)', fontWeight: 700 }}>{currentUser?.name}</span>
           </div>
         </header>
 

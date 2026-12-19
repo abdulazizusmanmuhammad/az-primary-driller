@@ -1,5 +1,6 @@
 import { ApprovalStatus, UserRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import rateLimit from 'express-rate-limit';
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
@@ -9,6 +10,33 @@ import { requireAuth, toAuthUser } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
 
 const router = Router();
+
+// ── Rate limiting for authentication endpoints ──────────────────────────
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 10, // 10 requests per window per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many attempts. Please try again later.',
+    },
+  },
+});
+
+const registrationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 3, // 3 registration attempts per window per IP
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many registration attempts. Please try again later.',
+    },
+  },
+});
 
 const loginSchema = z.object({
   email: z.string().email().transform((value) => value.trim().toLowerCase()),
@@ -33,6 +61,21 @@ const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
   newPassword: z.string().min(8).max(200),
 });
+
+const forgotPasswordSchema = z.object({
+  email: z.string().email().transform((value) => value.trim().toLowerCase()),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(1).max(500),
+  password: z.string().min(8).max(200),
+});
+
+// Password reset tokens are short-lived (1 hour). No email provider is
+// configured in this prototype, so the reset token is returned in the API
+// response so the user can complete the reset flow. In production this token
+// must be delivered by email and never returned in the response body.
+const PASSWORD_RESET_TTL_MINUTES = 60;
 
 const teacherRegisterSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -103,7 +146,7 @@ async function issueSessionCookies(req: Request, res: Response, userId: string) 
   });
 }
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
 
@@ -134,7 +177,7 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
-router.post('/register', async (req, res, next) => {
+router.post('/register', registrationLimiter, async (req, res, next) => {
   try {
     const { name, email, classId, password } = registerSchema.parse(req.body);
 
@@ -184,7 +227,7 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-router.post('/teacher-register', async (req, res, next) => {
+router.post('/teacher-register', registrationLimiter, async (req, res, next) => {
   try {
     const {
       name,
@@ -249,7 +292,7 @@ router.post('/teacher-register', async (req, res, next) => {
   }
 });
 
-router.post('/parent-register', async (req, res, next) => {
+router.post('/parent-register', registrationLimiter, async (req, res, next) => {
   try {
     const { name, email, phone, password } = parentRegisterSchema.parse(req.body);
 
@@ -313,9 +356,145 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
   }
 });
 
+// POST /api/auth/forgot-password — Initiate a password reset
+router.post('/forgot-password', authLimiter, async (req, res, next) => {
+  try {
+    const { email } = forgotPasswordSchema.parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, email: true, role: true },
+    });
+
+    // Respond generically whether or not the email exists to prevent
+    // email enumeration. If the user exists, create a short-lived reset token.
+    let resetToken: string | undefined;
+    if (user) {
+      resetToken = createOpaqueToken();
+      const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000);
+      await prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashToken(resetToken),
+          expiresAt,
+        },
+      });
+    }
+
+    res.status(200).json({
+      message:
+        'If an account with this email address exists, a password reset token has been created. Use it on the reset password page to set a new password.',
+      // NOTE: Only safe because no email provider is configured. Remove in production.
+      resetToken,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/auth/reset-password — Complete a password reset using a token
+router.post('/reset-password', authLimiter, async (req, res, next) => {
+  try {
+    const { token, password } = resetPasswordSchema.parse(req.body);
+
+    const resetToken = await prisma.passwordResetToken.findFirst({
+      where: { tokenHash: hashToken(token) },
+      include: { user: true },
+    });
+
+    if (!resetToken || resetToken.usedAt || !resetToken.user) {
+      throw new HttpError(
+        400,
+        'INVALID_RESET_TOKEN',
+        'This reset token is invalid or has already been used.'
+      );
+    }
+
+    if (resetToken.expiresAt <= new Date()) {
+      throw new HttpError(
+        400,
+        'RESET_TOKEN_EXPIRED',
+        'This reset token has expired. Please request a new one.'
+      );
+    }
+
+    if (!resetToken.user.isActive) {
+      throw new HttpError(
+        403,
+        'ACCOUNT_INACTIVE',
+        'This account is inactive and cannot be reset.'
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    await prisma.$transaction([
+      prisma.passwordResetToken.update({
+        where: { id: resetToken.id },
+        data: { usedAt: new Date() },
+      }),
+      prisma.user.update({
+        where: { id: resetToken.userId },
+        data: { passwordHash },
+      }),
+      // Force re-login on all other devices by revoking existing sessions.
+      prisma.session.updateMany({
+        where: { userId: resetToken.userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
+
+    res.status(200).json({
+      message: 'Password has been reset successfully. Please sign in with your new password.',
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     res.status(200).json({ user: presentUser(req.authUser!) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/profile', requireAuth, async (req, res, next) => {
+  try {
+    const { name, email } = z.object({
+      name: z.string().trim().min(2).max(120).optional(),
+      email: z.string().email().transform((v) => v.trim().toLowerCase()).optional(),
+    }).parse(req.body);
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.authUser!.id },
+      select: { id: true, email: true },
+    });
+
+    if (!user) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'User not found.');
+    }
+
+    if (email && email !== user.email) {
+      const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+      if (existing) {
+        throw new HttpError(409, 'EMAIL_IN_USE', 'An account with this email address already exists.');
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: req.authUser!.id },
+      data: {
+        ...(name !== undefined ? { fullName: name } : {}),
+        ...(email !== undefined ? { email } : {}),
+      },
+      select: {
+        id: true, email: true, fullName: true, role: true, isActive: true, classId: true,
+      },
+    });
+
+    res.status(200).json({ user: updated });
   } catch (error) {
     next(error);
   }

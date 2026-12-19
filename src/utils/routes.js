@@ -21,12 +21,23 @@ export const ROUTES = {
   // Teacher application
   TEACHER_REGISTER: '/teacher/register',
   PARENT_LOGIN: '/parent/login',
+  PARENT_REGISTER: '/parent/register',
+
+  // Forgot / reset password
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
 
   // Student workspace (dashboard is the index)
   STUDENT_DASHBOARD: '/student',
   STUDENT_CLASSES: '/student/classes',
   STUDENT_SUBJECTS: '/student/subjects',
+  STUDENT_SUBJECT_DETAIL: '/student/subjects/:subjectId',
   STUDENT_TOPICS: '/student/topics',
+  STUDENT_TOPIC_DETAIL: '/student/topics/:topicId',
+  STUDENT_LEARNING_TEST: '/student/learning-tests/:kind/:testId',
+  STUDENT_LEARNING_RESULTS: '/student/learning-results',
+  STUDENT_LEARNING_RESULT: '/student/learning-results/:attemptId',
+  STUDENT_LIVE_CLASSES: '/student/live-classes',
   STUDENT_ACHIEVEMENTS: '/student/achievements',
   STUDENT_PROFILE: '/student/profile',
   STUDENT_EXAMS: '/student/exams',
@@ -43,10 +54,12 @@ export const ROUTES = {
   TEACHER_ASSIGNMENTS: '/teacher/assignments',
   TEACHER_ASSIGNMENT_DETAIL: '/teacher/assignments/:assignmentId',
   TEACHER_SUBMISSIONS: '/teacher/submissions',
+  TEACHER_LEARNING: '/teacher/learning',
   TEACHER_LIVE_CLASSES: '/teacher/live-classes',
   TEACHER_SCHEDULE: '/teacher/schedule',
   TEACHER_ATTENDANCE: '/teacher/attendance',
   TEACHER_MATERIALS: '/teacher/materials',
+  TEACHER_NOTES: '/teacher/notes',
   TEACHER_PERFORMANCE: '/teacher/performance',
   TEACHER_MESSAGES: '/teacher/messages',
   TEACHER_PROFILE: '/teacher/profile',
@@ -57,6 +70,8 @@ export const ROUTES = {
   STUDENT_SCHEDULE: '/student/schedule',
   STUDENT_MATERIALS: '/student/materials',
   STUDENT_ATTENDANCE: '/student/attendance',
+  STUDENT_NOTES: '/student/notes',
+  STUDENT_NOTE_DETAIL: '/student/notes/:noteId',
 
   // Admin workspace
   ADMIN_DASHBOARD: '/admin',
@@ -72,6 +87,7 @@ export const ROUTES = {
 
   // Admin Curriculum Management
   ADMIN_CURRICULUM: '/admin/curriculum',
+  ADMIN_LEARNING: '/admin/learning',
 
   // Admin Question Bank
   ADMIN_QUESTIONS: '/admin/questions',
@@ -83,6 +99,9 @@ export const ROUTES = {
 
   // Admin Reports & Analytics
   ADMIN_REPORTS: '/admin/reports',
+
+  // Admin Teacher Notes monitoring
+  ADMIN_NOTES: '/admin/notes',
 
   // Student Learning Engine
   STUDENT_PRACTICE: '/student/practice/:classId/:subjectId/:topicId',

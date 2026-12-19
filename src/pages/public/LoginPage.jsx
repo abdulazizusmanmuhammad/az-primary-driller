@@ -3,7 +3,7 @@
  * Kept so old links and browser bookmarks don't 404.
  */
 import { Link } from 'react-router-dom';
-import { BookOpen, GraduationCap, Shield } from 'lucide-react';
+import { BookOpen, GraduationCap, Shield, Users } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
@@ -28,6 +28,15 @@ const PORTALS = [
     bg: 'var(--color-primary-soft)',
     to: ROUTES.TEACHER_LOGIN,
     variant: 'primary',
+  },
+  {
+    title: 'Parent Portal',
+    description: "Parents and guardians — monitor your children's progress and results.",
+    icon: Users,
+    color: 'var(--color-secondary)',
+    bg: 'var(--color-secondary-soft)',
+    to: ROUTES.PARENT_LOGIN,
+    variant: 'secondary',
   },
   {
     title: 'Administrator Console',

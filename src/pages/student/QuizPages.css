@@ -51,22 +51,30 @@
   align-items: center;
   gap: var(--space-3);
   width: 100%;
+  min-height: 58px;
   text-align: left;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
   border: 2px solid var(--color-border);
   background-color: var(--color-surface);
   font-family: var(--font-body);
-  font-size: var(--text-base);
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: 700;
   color: var(--color-text);
   cursor: pointer;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .quiz-option:hover:not(:disabled) {
   border-color: var(--color-primary);
   background-color: var(--color-primary-soft);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
 }
 
 .quiz-option--selected {

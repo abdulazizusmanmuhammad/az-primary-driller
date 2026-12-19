@@ -3,13 +3,15 @@ import {
   AssignmentType,
   AttendanceStatus,
   FeedbackDecision,
+  NoteAudience,
+  NoteStatus,
   NotificationType,
   Prisma,
   SessionStatus,
   SessionType,
   SubmissionStatus,
 } from '@prisma/client';
-import { Router } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db/prisma.js';
 import {
@@ -32,6 +34,7 @@ import {
   requireRole,
 } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
+import { resolveMeetingDetails, serializeSessionWithState } from '../lib/liveClasses.js';
 
 const router = Router();
 
@@ -104,6 +107,7 @@ const sessionSchema = z.object({
   description: z.string().trim().max(5000).optional().nullable(),
   venue: z.string().trim().max(200).optional().nullable(),
   meetingUrl: z.string().trim().url().max(1000).optional().nullable(),
+  meetingPlatform: z.string().trim().max(50).optional().nullable(),
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime(),
   recurrenceRule: z.string().trim().max(500).optional().nullable(),
@@ -969,11 +973,7 @@ router.get('/sessions', async (req, res, next) => {
     });
 
     res.status(200).json({
-      sessions: sessions.map((session) => ({
-        ...session,
-        type: session.type.toLowerCase(),
-        status: session.status.toLowerCase(),
-      })),
+      sessions: sessions.map((session) => serializeSessionWithState(session)),
     });
   } catch (error) {
     next(error);
@@ -1035,6 +1035,10 @@ router.post('/sessions', async (req, res, next) => {
     if (body.type === 'physical' && !body.venue) {
       throw new HttpError(400, 'VENUE_REQUIRED', 'Add a physical venue for this class.');
     }
+    const meetingDetails =
+      body.type === 'online'
+        ? resolveMeetingDetails({ meetingUrl: body.meetingUrl, meetingPlatform: body.meetingPlatform })
+        : { meetingUrl: null, meetingPlatform: null};
 
     await assertTeacherAssigned(teacherId, body.classId, body.subjectId);
     await assertSessionConflict({
@@ -1056,7 +1060,8 @@ router.post('/sessions', async (req, res, next) => {
         title: body.title,
         description: body.description || null,
         venue: body.venue || null,
-        meetingUrl: body.meetingUrl || null,
+        meetingUrl: meetingDetails.meetingUrl,
+        meetingPlatform: meetingDetails.meetingPlatform,
         startsAt,
         endsAt,
         recurrenceRule: body.recurrenceRule || null,
@@ -1066,8 +1071,8 @@ router.post('/sessions', async (req, res, next) => {
 
     await notifyClassStudents({
       classId: session.classId,
-      type: NotificationType.CLASS,
-      title: 'New class scheduled',
+      type: session.type === SessionType.ONLINE ? NotificationType.LIVE_CLASS : NotificationType.CLASS,
+      title: session.type === SessionType.ONLINE ? 'Live class scheduled' : 'New class scheduled',
       message: `${session.subject.name}: ${session.title}`,
       entityType: 'class_session',
       entityId: session.id,
@@ -1083,7 +1088,7 @@ router.post('/sessions', async (req, res, next) => {
     });
 
     res.status(201).json({
-      session: { ...session, type: session.type.toLowerCase(), status: session.status.toLowerCase() },
+      session: serializeSessionWithState(session),
     });
   } catch (error) {
     next(error);
@@ -1102,6 +1107,12 @@ router.patch('/sessions/:id', async (req, res, next) => {
     const venue = body.venue !== undefined ? body.venue : existing.venue;
     const type = body.type ? SESSION_TYPE_MAP[body.type] : existing.type;
     const meetingUrl = body.meetingUrl !== undefined ? body.meetingUrl : existing.meetingUrl;
+    const meetingPlatform =
+      body.meetingPlatform !== undefined
+        ? body.meetingPlatform
+        : body.meetingUrl !== undefined
+          ? undefined
+          : existing.meetingPlatform;
 
     if (endsAt <= startsAt) {
       throw new HttpError(400, 'INVALID_TIME_RANGE', 'The end time must be after the start time.');
@@ -1112,6 +1123,10 @@ router.patch('/sessions/:id', async (req, res, next) => {
     if (type === SessionType.PHYSICAL && !venue) {
       throw new HttpError(400, 'VENUE_REQUIRED', 'Add a physical venue for this class.');
     }
+    const meetingDetails =
+      type === SessionType.ONLINE
+        ? resolveMeetingDetails({ meetingUrl, meetingPlatform })
+        : { meetingUrl: null, meetingPlatform: null };
 
     await assertTeacherAssigned(teacherId, classId, subjectId);
     await assertSessionConflict({
@@ -1135,7 +1150,9 @@ router.patch('/sessions/:id', async (req, res, next) => {
         ...(body.title !== undefined ? { title: body.title } : {}),
         ...(body.description !== undefined ? { description: body.description || null } : {}),
         ...(body.venue !== undefined ? { venue: body.venue || null } : {}),
-        ...(body.meetingUrl !== undefined ? { meetingUrl: body.meetingUrl || null } : {}),
+        ...(type === SessionType.ONLINE || body.meetingUrl !== undefined
+          ? { meetingUrl: meetingDetails.meetingUrl, meetingPlatform: meetingDetails.meetingPlatform }
+          : {}),
         ...(body.startsAt ? { startsAt } : {}),
         ...(body.endsAt ? { endsAt } : {}),
         ...(body.recurrenceRule !== undefined
@@ -1150,11 +1167,15 @@ router.patch('/sessions/:id', async (req, res, next) => {
       type:
         nextStatus === SessionStatus.CANCELLED
           ? NotificationType.CANCELLATION
-          : NotificationType.TIMETABLE,
+          : session.type === SessionType.ONLINE
+            ? NotificationType.LIVE_CLASS
+            : NotificationType.TIMETABLE,
       title:
         nextStatus === SessionStatus.CANCELLED
           ? 'Class cancelled'
-          : 'Class schedule updated',
+          : session.type === SessionType.ONLINE
+            ? 'Live class schedule updated'
+            : 'Class schedule updated',
       message: `${session.subject.name}: ${session.title}`,
       entityType: 'class_session',
       entityId: session.id,
@@ -1171,7 +1192,7 @@ router.patch('/sessions/:id', async (req, res, next) => {
     });
 
     res.status(200).json({
-      session: { ...session, type: session.type.toLowerCase(), status: session.status.toLowerCase() },
+      session: serializeSessionWithState(session),
     });
   } catch (error) {
     next(error);
@@ -1623,6 +1644,604 @@ router.get('/submissions', async (req, res, next) => {
         })),
       })),
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const NOTE_INCLUDE = {
+  class: { select: { id: true, name: true } },
+  subject: { select: { id: true, name: true } },
+  targetStudent: { select: { id: true, fullName: true, email: true } },
+  recipients: {
+    select: {
+      studentId: true,
+      readAt: true,
+      student: { select: { fullName: true, email: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
+} satisfies Prisma.TeacherNoteInclude;
+
+type TeacherNoteWithRelations = Prisma.TeacherNoteGetPayload<{ include: typeof NOTE_INCLUDE }>;
+
+const NOTE_STATUS_MAP: Record<string, NoteStatus> = {
+  draft: NoteStatus.DRAFT,
+  published: NoteStatus.PUBLISHED,
+};
+
+const noteFieldsSchema = z.object({
+  title: z.string().trim().min(2, 'Title must be at least 2 characters.').max(200),
+  content: z.string().trim().min(1, 'Note content is required.').max(20000),
+  classId: z.string().trim().min(1, 'Class is required.'),
+  subjectId: z.string().trim().min(1, 'Subject is required.'),
+  audienceType: z.enum(['class', 'student']),
+  studentId: z.string().uuid().nullable().optional(),
+  status: z.enum(['draft', 'published']),
+});
+
+const noteCreateSchema = noteFieldsSchema.extend({
+  audienceType: z.enum(['class', 'student']).default('class'),
+  status: z.enum(['draft', 'published']).default('draft'),
+});
+
+const noteUpdateSchema = noteFieldsSchema.partial();
+
+function serializeTeacherNote(note: TeacherNoteWithRelations, includeRecipients = false) {
+  return {
+    id: note.id,
+    title: note.title,
+    content: note.content,
+    status: note.status.toLowerCase(),
+    audienceType: note.audienceType.toLowerCase(),
+    classId: note.classId,
+    className: note.class.name,
+    subjectId: note.subjectId,
+    subjectName: note.subject.name,
+    studentId: note.targetStudentId,
+    studentName: note.targetStudent?.fullName ?? null,
+    studentEmail: note.targetStudent?.email ?? null,
+    publishedAt: note.publishedAt,
+    createdAt: note.createdAt,
+    updatedAt: note.updatedAt,
+    recipientCount: note.recipients.length,
+    readCount: note.recipients.filter((recipient) => recipient.readAt !== null).length,
+    ...(includeRecipients
+      ? {
+          recipients: note.recipients.map((recipient) => ({
+            studentId: recipient.studentId,
+            studentName: recipient.student.fullName,
+            studentEmail: recipient.student.email,
+            readAt: recipient.readAt,
+          })),
+        }
+      : {}),
+  };
+}
+
+async function resolveNoteRecipientIds(
+  teacherId: string,
+  classId: string,
+  subjectId: string,
+  audienceType: NoteAudience,
+  studentId: string | null | undefined,
+) {
+  await assertTeacherAssigned(teacherId, classId, subjectId);
+
+  if (audienceType === NoteAudience.STUDENT) {
+    if (!studentId) {
+      throw new HttpError(400, 'STUDENT_REQUIRED', 'Select a student for an individual note.');
+    }
+
+    const profile = await prisma.studentProfile.findUnique({
+      where: { userId: studentId },
+      include: { user: { select: { role: true, isActive: true } } },
+    });
+
+    if (!profile || profile.user.role !== 'STUDENT' || !profile.user.isActive) {
+      throw new HttpError(404, 'STUDENT_NOT_FOUND', 'Selected student was not found.');
+    }
+
+    if (profile.classId !== classId) {
+      throw new HttpError(
+        400,
+        'STUDENT_NOT_IN_CLASS',
+        'Selected student does not belong to this class.',
+      );
+    }
+
+    return [studentId];
+  }
+
+  const profiles = await prisma.studentProfile.findMany({
+    where: { classId, user: { isActive: true } },
+    select: { userId: true },
+  });
+
+  return profiles.map((profile) => profile.userId);
+}
+
+function buildNoteNotification(teacherName: string, subjectName: string, title: string) {
+  return {
+    title: `New note: ${title}`,
+    message: `${teacherName} published a new ${subjectName} note: "${title}".`,
+  };
+}
+
+async function syncNoteDelivery({
+  noteId,
+  recipientIds,
+  title,
+  message,
+  createMissingNotifications,
+}: {
+  noteId: string;
+  recipientIds: string[];
+  title: string;
+  message: string;
+  createMissingNotifications: boolean;
+}) {
+  await prisma.$transaction(async (tx) => {
+    const existingRecipients = await tx.teacherNoteRecipient.findMany({
+      where: { noteId },
+      select: { studentId: true },
+    });
+
+    const existingIds = new Set(existingRecipients.map((recipient) => recipient.studentId));
+    const desiredIds = new Set(recipientIds);
+    const removedStudentIds = existingRecipients
+      .map((recipient) => recipient.studentId)
+      .filter((studentId) => !desiredIds.has(studentId));
+    const addedStudentIds = recipientIds.filter((studentId) => !existingIds.has(studentId));
+
+    if (removedStudentIds.length > 0) {
+      await tx.teacherNoteRecipient.deleteMany({
+        where: { noteId, studentId: { in: removedStudentIds } },
+      });
+      await tx.notification.deleteMany({
+        where: {
+          entityType: 'teacher_note',
+          entityId: noteId,
+          userId: { in: removedStudentIds },
+        },
+      });
+    }
+
+    if (addedStudentIds.length > 0) {
+      await tx.teacherNoteRecipient.createMany({
+        data: addedStudentIds.map((studentId) => ({ noteId, studentId })),
+        skipDuplicates: true,
+      });
+    }
+
+    if (createMissingNotifications && recipientIds.length > 0) {
+      const existingNotifications = await tx.notification.findMany({
+        where: {
+          entityType: 'teacher_note',
+          entityId: noteId,
+          userId: { in: recipientIds },
+        },
+        select: { userId: true },
+      });
+      const notifiedIds = new Set(existingNotifications.map((notification) => notification.userId));
+      const missingIds = recipientIds.filter((studentId) => !notifiedIds.has(studentId));
+
+      if (missingIds.length > 0) {
+        await tx.notification.createMany({
+          data: missingIds.map((userId) => ({
+            userId,
+            type: NotificationType.NOTE,
+            title,
+            message,
+            entityType: 'teacher_note',
+            entityId: noteId,
+          })),
+        });
+      }
+    }
+
+    await tx.notification.updateMany({
+      where: { entityType: 'teacher_note', entityId: noteId },
+      data: { title, message },
+    });
+  });
+}
+
+router.get('/notes', async (req, res, next) => {
+  try {
+    const teacherId = req.authUser!.id;
+    const page = Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1);
+    const pageSize = Math.min(
+      50,
+      Math.max(1, Number.parseInt(String(req.query.pageSize ?? '20'), 10) || 20),
+    );
+    const status = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : '';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const classId =
+      typeof req.query.classId === 'string' && req.query.classId.trim()
+        ? req.query.classId.trim()
+        : undefined;
+    const subjectId =
+      typeof req.query.subjectId === 'string' && req.query.subjectId.trim()
+        ? req.query.subjectId.trim()
+        : undefined;
+
+    const where: Prisma.TeacherNoteWhereInput = {
+      teacherId,
+      ...(NOTE_STATUS_MAP[status] ? { status: NOTE_STATUS_MAP[status] } : {}),
+      ...(classId ? { classId } : {}),
+      ...(subjectId ? { subjectId } : {}),
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { content: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [notes, total, statusCounts] = await Promise.all([
+      prisma.teacherNote.findMany({
+        where,
+        include: NOTE_INCLUDE,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.teacherNote.count({ where }),
+      prisma.teacherNote.groupBy({
+        by: ['status'],
+        where: { teacherId },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const counts = new Map(statusCounts.map((item) => [item.status, item._count._all]));
+    const published = counts.get(NoteStatus.PUBLISHED) ?? 0;
+    const drafts = counts.get(NoteStatus.DRAFT) ?? 0;
+
+    res.status(200).json({
+      notes: notes.map((note) => serializeTeacherNote(note, true)),
+      summary: { total: published + drafts, published, drafts },
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/notes', async (req, res, next) => {
+  try {
+    const teacherId = req.authUser!.id;
+    const input = noteCreateSchema.parse(req.body);
+    const audienceType =
+      input.audienceType === 'student' ? NoteAudience.STUDENT : NoteAudience.CLASS;
+    const studentId = audienceType === NoteAudience.STUDENT ? input.studentId : null;
+    const recipientIds = await resolveNoteRecipientIds(
+      teacherId,
+      input.classId,
+      input.subjectId,
+      audienceType,
+      studentId,
+    );
+    const status = NOTE_STATUS_MAP[input.status] ?? NoteStatus.DRAFT;
+    const published = status === NoteStatus.PUBLISHED;
+
+    const created = await prisma.teacherNote.create({
+      data: {
+        teacherId,
+        classId: input.classId,
+        subjectId: input.subjectId,
+        title: input.title,
+        content: input.content,
+        status,
+        audienceType,
+        targetStudentId: studentId ?? null,
+        publishedAt: published ? new Date() : null,
+      },
+      include: { subject: { select: { name: true } } },
+    });
+
+    if (published) {
+      const notification = buildNoteNotification(
+        req.authUser!.fullName,
+        created.subject.name,
+        created.title,
+      );
+      await syncNoteDelivery({
+        noteId: created.id,
+        recipientIds,
+        title: notification.title,
+        message: notification.message,
+        createMissingNotifications: true,
+      });
+    }
+
+    const note = await prisma.teacherNote.findUniqueOrThrow({
+      where: { id: created.id },
+      include: NOTE_INCLUDE,
+    });
+
+    await writeAuditLog({
+      actorId: teacherId,
+      action: published ? 'teacher.note.create_publish' : 'teacher.note.create',
+      entityType: 'teacher_note',
+      entityId: note.id,
+      metadata: {
+        status: status.toLowerCase(),
+        classId: note.classId,
+        subjectId: note.subjectId,
+        audienceType: audienceType.toLowerCase(),
+        recipientCount: recipientIds.length,
+      },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(201).json({ note: serializeTeacherNote(note, true) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/notes/:id', async (req, res, next) => {
+  try {
+    const teacherId = req.authUser!.id;
+    const note = await prisma.teacherNote.findFirst({
+      where: { id: String(req.params.id), teacherId },
+      include: NOTE_INCLUDE,
+    });
+
+    if (!note) {
+      throw new HttpError(404, 'NOTE_NOT_FOUND', 'Note not found.');
+    }
+
+    res.status(200).json({ note: serializeTeacherNote(note, true) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const updateNoteHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const teacherId = req.authUser!.id;
+    const existing = await prisma.teacherNote.findFirst({
+      where: { id: String(req.params.id), teacherId },
+      include: { subject: { select: { name: true } } },
+    });
+
+    if (!existing) {
+      throw new HttpError(404, 'NOTE_NOT_FOUND', 'Note not found.');
+    }
+
+    const input = noteUpdateSchema.parse(req.body);
+    const nextStatus = input.status ? NOTE_STATUS_MAP[input.status]! : existing.status;
+
+    if (existing.status === NoteStatus.PUBLISHED && nextStatus === NoteStatus.DRAFT) {
+      throw new HttpError(
+        400,
+        'INVALID_STATUS_TRANSITION',
+        'Published notes cannot be moved back to draft.',
+      );
+    }
+
+    const nextTitle = input.title ?? existing.title;
+    const nextContent = input.content ?? existing.content;
+    const nextClassId = input.classId ?? existing.classId;
+    const nextSubjectId = input.subjectId ?? existing.subjectId;
+    const nextAudienceType = input.audienceType
+      ? input.audienceType === 'student'
+        ? NoteAudience.STUDENT
+        : NoteAudience.CLASS
+      : existing.audienceType;
+    const nextStudentId =
+      nextAudienceType === NoteAudience.STUDENT
+        ? input.studentId !== undefined
+          ? input.studentId
+          : existing.targetStudentId
+        : null;
+
+    const targetingChanged =
+      nextClassId !== existing.classId ||
+      nextSubjectId !== existing.subjectId ||
+      nextAudienceType !== existing.audienceType ||
+      nextStudentId !== existing.targetStudentId;
+    const willBePublished =
+      nextStatus === NoteStatus.PUBLISHED && existing.status !== NoteStatus.PUBLISHED;
+    const staysPublished = nextStatus === NoteStatus.PUBLISHED && existing.status === NoteStatus.PUBLISHED;
+
+    let recipientIds: string[] | null = null;
+    let subjectName = existing.subject.name;
+
+    if (targetingChanged || willBePublished || !existing.publishedAt) {
+      recipientIds = await resolveNoteRecipientIds(
+        teacherId,
+        nextClassId,
+        nextSubjectId,
+        nextAudienceType,
+        nextStudentId,
+      );
+    }
+
+    if (nextSubjectId !== existing.subjectId) {
+      const subject = await prisma.subject.findUnique({
+        where: { id: nextSubjectId },
+        select: { name: true },
+      });
+      subjectName = subject?.name ?? nextSubjectId;
+    }
+
+    await prisma.teacherNote.update({
+      where: { id: existing.id },
+      data: {
+        title: nextTitle,
+        content: nextContent,
+        classId: nextClassId,
+        subjectId: nextSubjectId,
+        audienceType: nextAudienceType,
+        targetStudentId: nextStudentId,
+        status: nextStatus,
+        publishedAt: staysPublished || willBePublished
+          ? existing.publishedAt ?? new Date()
+          : null,
+      },
+    });
+
+    if (staysPublished || willBePublished) {
+      const notification = buildNoteNotification(
+        req.authUser!.fullName,
+        subjectName,
+        nextTitle,
+      );
+
+      if (recipientIds !== null) {
+        await syncNoteDelivery({
+          noteId: existing.id,
+          recipientIds,
+          title: notification.title,
+          message: notification.message,
+          createMissingNotifications: true,
+        });
+      } else {
+        await prisma.notification.updateMany({
+          where: { entityType: 'teacher_note', entityId: existing.id },
+          data: { title: notification.title, message: notification.message },
+        });
+      }
+    }
+
+    const note = await prisma.teacherNote.findUniqueOrThrow({
+      where: { id: existing.id },
+      include: NOTE_INCLUDE,
+    });
+
+    await writeAuditLog({
+      actorId: teacherId,
+      action: willBePublished ? 'teacher.note.publish' : 'teacher.note.update',
+      entityType: 'teacher_note',
+      entityId: note.id,
+      metadata: {
+        status: nextStatus.toLowerCase(),
+        targetingChanged,
+        recipientCount: note.recipients.length,
+      },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(200).json({ note: serializeTeacherNote(note, true) });
+  } catch (error) {
+    next(error);
+  }
+};
+
+router.put('/notes/:id', updateNoteHandler);
+router.patch('/notes/:id', updateNoteHandler);
+
+router.post('/notes/:id/publish', async (req, res, next) => {
+  try {
+    const teacherId = req.authUser!.id;
+    const existing = await prisma.teacherNote.findFirst({
+      where: { id: String(req.params.id), teacherId },
+      include: { subject: { select: { name: true } } },
+    });
+
+    if (!existing) {
+      throw new HttpError(404, 'NOTE_NOT_FOUND', 'Note not found.');
+    }
+
+    const recipientIds = await resolveNoteRecipientIds(
+      teacherId,
+      existing.classId,
+      existing.subjectId,
+      existing.audienceType,
+      existing.targetStudentId,
+    );
+
+    if (existing.status !== NoteStatus.PUBLISHED || !existing.publishedAt) {
+      await prisma.teacherNote.update({
+        where: { id: existing.id },
+        data: {
+          status: NoteStatus.PUBLISHED,
+          publishedAt: existing.publishedAt ?? new Date(),
+        },
+      });
+    }
+
+    const notification = buildNoteNotification(
+      req.authUser!.fullName,
+      existing.subject.name,
+      existing.title,
+    );
+
+    await syncNoteDelivery({
+      noteId: existing.id,
+      recipientIds,
+      title: notification.title,
+      message: notification.message,
+      createMissingNotifications: true,
+    });
+
+    const note = await prisma.teacherNote.findUniqueOrThrow({
+      where: { id: existing.id },
+      include: NOTE_INCLUDE,
+    });
+
+    await writeAuditLog({
+      actorId: teacherId,
+      action: 'teacher.note.publish',
+      entityType: 'teacher_note',
+      entityId: note.id,
+      metadata: {
+        classId: note.classId,
+        subjectId: note.subjectId,
+        recipientCount: note.recipients.length,
+      },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(200).json({ note: serializeTeacherNote(note, true) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete('/notes/:id', async (req, res, next) => {
+  try {
+    const teacherId = req.authUser!.id;
+    const existing = await prisma.teacherNote.findFirst({
+      where: { id: String(req.params.id), teacherId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new HttpError(404, 'NOTE_NOT_FOUND', 'Note not found.');
+    }
+
+    await prisma.$transaction([
+      prisma.notification.deleteMany({
+        where: { entityType: 'teacher_note', entityId: existing.id },
+      }),
+      prisma.teacherNote.delete({ where: { id: existing.id } }),
+    ]);
+
+    await writeAuditLog({
+      actorId: teacherId,
+      action: 'teacher.note.delete',
+      entityType: 'teacher_note',
+      entityId: existing.id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(204).end();
   } catch (error) {
     next(error);
   }

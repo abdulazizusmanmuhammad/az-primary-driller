@@ -28,7 +28,13 @@ function readCookie(name) {
 
 function buildUrl(path) {
   if (/^https?:\/\//.test(path)) return path;
-  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+  const normalized =
+    API_BASE_URL.endsWith('/api') && path.startsWith('/api/')
+      ? path.slice(4)
+      : path.startsWith('/')
+        ? path
+        : `/${path}`;
+  return `${API_BASE_URL}${normalized}`;
 }
 
 async function parseResponse(response) {

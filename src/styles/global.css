@@ -80,6 +80,38 @@ ol {
 
 /* Accessible focus rings */
 :focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 479px) {
+  .hide-on-xs {
+    display: none;
+  }
+}
+
+/* Accessible focus rings */
+:focus-visible {
   outline: 3px solid var(--color-primary-ring);
   outline-offset: 2px;
 }
@@ -112,6 +144,12 @@ ol {
 @media (min-width: 768px) {
   .container {
     padding-inline: var(--space-6);
+  }
+}
+
+@media (min-width: 1440px) {
+  .container {
+    max-width: 1360px;
   }
 }
 

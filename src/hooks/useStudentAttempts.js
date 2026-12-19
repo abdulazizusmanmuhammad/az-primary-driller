@@ -1,115 +1,102 @@
-import { useCallback, useState } from 'react';
-import { readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
-
-function loadOrSeedAttempts() {
-  const stored = readStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, null);
-  if (stored && typeof stored === 'object') {
-    return stored;
-  }
-  const seed = {};
-  writeStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, seed);
-  return seed;
-}
-
-function loadOrSeedAnswers() {
-  const stored = readStorage(STORAGE_KEYS.STUDENT_ANSWERS, null);
-  if (stored && typeof stored === 'object') {
-    return stored;
-  }
-  const seed = {};
-  writeStorage(STORAGE_KEYS.STUDENT_ANSWERS, seed);
-  return seed;
-}
+import { useCallback } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api/client';
 
 export function useStudentAttempts(studentId) {
-  const [attempts, setAttempts] = useState(loadOrSeedAttempts);
-  const [, setAnswers] = useState(loadOrSeedAnswers);
+  const queryClient = useQueryClient();
 
-  const studentAttempts =
-    (studentId && attempts[studentId]) || [];
+  const { data: attemptsData = [], isLoading, refetch } = useQuery({
+    queryKey: ['studentAttempts', studentId],
+    queryFn: async () => {
+      const { attempts } = await api.get('/api/student/attempts');
+      return attempts;
+    },
+    enabled: Boolean(studentId),
+  });
 
-  const refreshFromStorage = useCallback(() => {
-    const a = readStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, null);
-    const ans = readStorage(STORAGE_KEYS.STUDENT_ANSWERS, null);
-    setAttempts(a && typeof a === 'object' ? a : {});
-    setAnswers(ans && typeof ans === 'object' ? ans : {});
-  }, []);
+  const startAttemptMutation = useMutation({
+    mutationFn: async (examinationId) => {
+      const { attempt } = await api.post(`/api/student/examinations/${examinationId}/attempts`);
+      return attempt;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['studentAttempts', studentId] });
+      queryClient.invalidateQueries({ queryKey: ['examinations'] });
+    },
+  });
+
+  const saveAnswersMutation = useMutation({
+    mutationFn: async ({ attemptId, answers }) => {
+      await api.post(`/api/student/attempts/${attemptId}/answers`, { answers });
+      return { attemptId, answers };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['studentAttempts', studentId] });
+    },
+  });
+
+  const submitAttemptMutation = useMutation({
+    mutationFn: async (attemptId) => {
+      const result = await api.post(`/api/student/attempts/${attemptId}/submit`);
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['studentAttempts', studentId] });
+      queryClient.invalidateQueries({ queryKey: ['studentProgress', studentId] });
+      queryClient.invalidateQueries({ queryKey: ['examinations'] });
+    },
+  });
+
+  const studentAttempts = attemptsData.filter((a) => a.studentId === studentId || !studentId);
 
   const saveAttempt = useCallback(
     (attempt) => {
-      if (!studentId) return null;
-      const all = readStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, {}) || {};
-      const studentList = all[studentId] || [];
-      const existingIndex = studentList.findIndex((a) => a.id === attempt.id);
-      let nextList;
-      if (existingIndex >= 0) {
-        nextList = [...studentList];
-        nextList[existingIndex] = { ...attempt, updatedAt: new Date().toISOString() };
-      } else {
-        nextList = [...studentList, { ...attempt, id: attempt.id || `attempt-${Date.now()}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }];
-      }
-      const nextAll = { ...all, [studentId]: nextList };
-      setAttempts(nextAll);
-      writeStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, nextAll);
-      return nextList[nextList.length - 1];
+      // Attempt creation is handled via startAttemptMutation
+      return attempt;
     },
-    [studentId]
+    []
   );
 
   const saveAnswer = useCallback(
     (answer) => {
-      const all = readStorage(STORAGE_KEYS.STUDENT_ANSWERS, {}) || {};
-      const attemptAnswers = all[answer.attemptId] || [];
-      const existingIndex = attemptAnswers.findIndex((a) => a.questionId === answer.questionId);
-      let nextAnswers;
-      if (existingIndex >= 0) {
-        nextAnswers = [...attemptAnswers];
-        nextAnswers[existingIndex] = { ...answer, updatedAt: new Date().toISOString() };
-      } else {
-        nextAnswers = [...attemptAnswers, { ...answer, id: `ans-${Date.now()}-${answer.questionId}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }];
-      }
-      const nextAll = { ...all, [answer.attemptId]: nextAnswers };
-      setAnswers(nextAll);
-      writeStorage(STORAGE_KEYS.STUDENT_ANSWERS, nextAll);
+      saveAnswersMutation.mutate({ attemptId: answer.attemptId, answers: [answer] });
     },
-    []
+    [saveAnswersMutation]
   );
 
-  const getAttemptAnswers = useCallback(
-    (attemptId) => {
-      const all = readStorage(STORAGE_KEYS.STUDENT_ANSWERS, {}) || {};
-      return all[attemptId] || [];
-    },
-    []
-  );
+  const getAttemptAnswers = useCallback(() => {
+    // Answers are returned as part of the attempt detail
+    return [];
+  }, []);
 
   const getAttemptById = useCallback(
     (attemptId) => {
-      const all = readStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, {}) || {};
-      for (const sid of Object.keys(all)) {
-        const found = all[sid].find((a) => a.id === attemptId);
-        if (found) return found;
-      }
-      return null;
+      return studentAttempts.find((a) => a.id === attemptId) || null;
     },
-    []
+    [studentAttempts]
   );
 
   const getAttemptsByStudent = useCallback(
     (sid) => {
-      const all = readStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, {}) || {};
-      return all[sid] || [];
+      return attemptsData.filter((a) => a.studentId === sid);
     },
-    []
+    [attemptsData]
   );
+
+  const refreshFromStorage = useCallback(() => {
+    refetch();
+  }, [refetch]);
 
   return {
     attempts: studentAttempts,
+    isLoading,
     saveAttempt,
     saveAnswer,
     getAttemptAnswers,
     getAttemptById,
     getAttemptsByStudent,
     refreshFromStorage,
+    startAttempt: (examinationId) => startAttemptMutation.mutate(examinationId),
+    submitAttempt: (attemptId) => submitAttemptMutation.mutate(attemptId),
   };
 }

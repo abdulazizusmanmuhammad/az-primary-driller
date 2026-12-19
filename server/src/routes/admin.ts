@@ -1,5 +1,15 @@
-import { ApprovalStatus, AttendanceStatus, LinkStatus, NotificationType, UserRole } from '@prisma/client';
+import {
+  ApprovalStatus,
+  AttendanceStatus,
+  LinkStatus,
+  NoteStatus,
+  NotificationType,
+  Prisma,
+  UserRole,
+} from '@prisma/client';
 import { Router } from 'express';
+import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../db/prisma.js';
 import { notifyUser, writeAuditLog } from '../lib/access.js';
 import { requireAuth, requireCsrf, requireRole } from '../middleware/auth.js';
@@ -256,6 +266,355 @@ router.post('/parent-links/:id/reject', async (req, res, next) => {
     });
 
     res.status(200).json({ link: { ...updated, status: updated.status.toLowerCase() } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/admin/teacher-applications/:id/decide — Approve or reject a teacher application
+router.post('/teacher-applications/:id/decide', async (req, res, next) => {
+  try {
+    const applicationId = String(req.params.id);
+    const { decision, decisionNote } = z.object({
+      decision: z.enum(['approve', 'reject']),
+      decisionNote: z.string().trim().max(1000).optional().nullable(),
+    }).parse(req.body);
+
+    const application = await prisma.teacherApplication.findUnique({
+      where: { id: applicationId },
+      include: { user: true },
+    });
+
+    if (!application) {
+      throw new HttpError(404, 'APPLICATION_NOT_FOUND', 'Teacher application not found.');
+    }
+
+    if (application.status !== ApprovalStatus.PENDING) {
+      throw new HttpError(400, 'APPLICATION_ALREADY_DECIDED', 'This application has already been decided.');
+    }
+
+    const status = decision === 'approve' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+
+    const [updated, user] = await prisma.$transaction([
+      prisma.teacherApplication.update({
+        where: { id: applicationId },
+        data: {
+          status,
+          decidedAt: new Date(),
+          decidedBy: req.authUser!.id,
+          decisionNote: decisionNote ?? null,
+        },
+      }),
+      prisma.user.update({
+        where: { id: application.userId },
+        data: {},
+      }),
+    ]);
+
+    await notifyUser({
+      userId: application.userId,
+      type: NotificationType.MESSAGE,
+      title: decision === 'approve' ? 'Teacher application approved' : 'Teacher application decision',
+      message: decision === 'approve'
+        ? 'Congratulations! Your teacher application has been approved. You can now access the Teacher Portal.'
+        : `Your teacher application was not approved. ${decisionNote || 'Please contact support for more details.'}`,
+      entityType: 'teacher_application',
+      entityId: updated.id,
+    });
+
+    await writeAuditLog({
+      actorId: req.authUser!.id,
+      action: `admin.teacher_application.${decision}`,
+      entityType: 'teacher_application',
+      entityId: updated.id,
+      metadata: { decisionNote },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(200).json({
+      application: { ...updated, status: status.toLowerCase() },
+      user: { id: user.id, fullName: user.fullName, email: user.email, role: user.role },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/admin/users/:id — Update a user (admin only)
+router.patch('/users/:id', async (req, res, next) => {
+  try {
+    const userId = String(req.params.id);
+    const { name, email, isActive } = z.object({
+      name: z.string().trim().min(2).max(120).optional(),
+      email: z.string().email().transform((v) => v.trim().toLowerCase()).optional(),
+      isActive: z.boolean().optional(),
+    }).parse(req.body);
+
+    const existing = await prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'User not found.');
+    }
+
+    if (email && email !== existing.email) {
+      const duplicate = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+      if (duplicate) {
+        throw new HttpError(409, 'EMAIL_IN_USE', 'An account with this email address already exists.');
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(name !== undefined ? { fullName: name } : {}),
+        ...(email !== undefined ? { email } : {}),
+        ...(isActive !== undefined ? { isActive } : {}),
+      },
+      select: { id: true, email: true, fullName: true, role: true, isActive: true },
+    });
+
+    await writeAuditLog({
+      actorId: req.authUser!.id,
+      action: 'admin.user.update',
+      entityType: 'user',
+      entityId: userId,
+      metadata: { fields: Object.keys(req.body) },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(200).json({ user: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/admin/create-admin — Create a new administrator account
+router.post('/create-admin', async (req, res, next) => {
+  try {
+    const { name, email, password } = z.object({
+      name: z.string().trim().min(2).max(120),
+      email: z.string().email().transform((v) => v.trim().toLowerCase()),
+      password: z.string().min(8).max(200),
+    }).parse(req.body);
+
+    const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+    if (existing) {
+      throw new HttpError(409, 'EMAIL_IN_USE', 'An account with this email address already exists.');
+    }
+
+    const passwordHash = await bcrypt.hash(password, 12);
+
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        role: UserRole.ADMIN,
+        fullName: name,
+        isActive: true,
+        isDemo: false,
+      },
+      select: {
+        id: true, email: true, fullName: true, role: true, isActive: true, createdAt: true,
+      },
+    });
+
+    await writeAuditLog({
+      actorId: req.authUser!.id,
+      action: 'admin.create_admin',
+      entityType: 'user',
+      entityId: user.id,
+      metadata: { email: user.email, role: user.role },
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+
+    res.status(201).json({ user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const ADMIN_NOTE_STATUS_MAP: Record<string, NoteStatus> = {
+  draft: NoteStatus.DRAFT,
+  published: NoteStatus.PUBLISHED,
+};
+
+router.get('/notes', async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number.parseInt(String(req.query.page ?? '1'), 10) || 1);
+    const pageSize = Math.min(
+      50,
+      Math.max(1, Number.parseInt(String(req.query.pageSize ?? '20'), 10) || 20),
+    );
+    const status = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : '';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const classId =
+      typeof req.query.classId === 'string' && req.query.classId.trim()
+        ? req.query.classId.trim()
+        : undefined;
+    const subjectId =
+      typeof req.query.subjectId === 'string' && req.query.subjectId.trim()
+        ? req.query.subjectId.trim()
+        : undefined;
+
+    const where: Prisma.TeacherNoteWhereInput = {
+      ...(ADMIN_NOTE_STATUS_MAP[status] ? { status: ADMIN_NOTE_STATUS_MAP[status] } : {}),
+      ...(classId ? { classId } : {}),
+      ...(subjectId ? { subjectId } : {}),
+      ...(search
+        ? {
+            OR: [
+              { title: { contains: search, mode: 'insensitive' } },
+              { content: { contains: search, mode: 'insensitive' } },
+              { teacher: { fullName: { contains: search, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [
+      notes,
+      total,
+      statusCounts,
+      deliveries,
+      readDeliveries,
+      notificationsSent,
+      unreadNotifications,
+    ] = await Promise.all([
+      prisma.teacherNote.findMany({
+        where,
+        include: {
+          teacher: { select: { id: true, fullName: true, email: true } },
+          class: { select: { id: true, name: true } },
+          subject: { select: { id: true, name: true } },
+          targetStudent: { select: { id: true, fullName: true, email: true } },
+          recipients: { select: { readAt: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.teacherNote.count({ where }),
+      prisma.teacherNote.groupBy({
+        by: ['status'],
+        _count: { _all: true },
+      }),
+      prisma.teacherNoteRecipient.count(),
+      prisma.teacherNoteRecipient.count({ where: { readAt: { not: null } } }),
+      prisma.notification.count({ where: { entityType: 'teacher_note' } }),
+      prisma.notification.count({ where: { entityType: 'teacher_note', readAt: null } }),
+    ]);
+
+    const counts = new Map(statusCounts.map((item) => [item.status, item._count._all]));
+    const published = counts.get(NoteStatus.PUBLISHED) ?? 0;
+    const drafts = counts.get(NoteStatus.DRAFT) ?? 0;
+
+    res.status(200).json({
+      notes: notes.map((note) => ({
+        id: note.id,
+        title: note.title,
+        contentPreview: note.content.length > 200 ? `${note.content.slice(0, 200)}…` : note.content,
+        status: note.status.toLowerCase(),
+        audienceType: note.audienceType.toLowerCase(),
+        teacherId: note.teacher.id,
+        teacherName: note.teacher.fullName,
+        teacherEmail: note.teacher.email,
+        classId: note.classId,
+        className: note.class.name,
+        subjectId: note.subjectId,
+        subjectName: note.subject.name,
+        studentId: note.targetStudent?.id ?? null,
+        studentName: note.targetStudent?.fullName ?? null,
+        publishedAt: note.publishedAt,
+        createdAt: note.createdAt,
+        updatedAt: note.updatedAt,
+        recipientCount: note.recipients.length,
+        readCount: note.recipients.filter((recipient) => recipient.readAt !== null).length,
+      })),
+      summary: {
+        totalNotes: published + drafts,
+        published,
+        drafts,
+        deliveries,
+        readDeliveries,
+        unreadDeliveries: deliveries - readDeliveries,
+        notificationsSent,
+        unreadNotifications,
+        readRate: deliveries > 0 ? Math.round((readDeliveries / deliveries) * 100) : 0,
+      },
+      pagination: {
+        page,
+        pageSize,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/notes/:id', async (req, res, next) => {
+  try {
+    const note = await prisma.teacherNote.findUnique({
+      where: { id: req.params.id },
+      include: {
+        teacher: { select: { id: true, fullName: true, email: true } },
+        class: { select: { id: true, name: true } },
+        subject: { select: { id: true, name: true } },
+        targetStudent: { select: { id: true, fullName: true, email: true } },
+        recipients: {
+          include: {
+            student: { select: { id: true, fullName: true, email: true } },
+          },
+          orderBy: { createdAt: 'asc' },
+        },
+      },
+    });
+
+    if (!note) {
+      throw new HttpError(404, 'NOTE_NOT_FOUND', 'Note not found.');
+    }
+
+    const notifications = await prisma.notification.findMany({
+      where: { entityType: 'teacher_note', entityId: note.id },
+      select: { id: true, userId: true, title: true, readAt: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    res.status(200).json({
+      note: {
+        id: note.id,
+        title: note.title,
+        content: note.content,
+        status: note.status.toLowerCase(),
+        audienceType: note.audienceType.toLowerCase(),
+        teacherName: note.teacher.fullName,
+        teacherEmail: note.teacher.email,
+        className: note.class.name,
+        subjectName: note.subject.name,
+        studentName: note.targetStudent?.fullName ?? null,
+        publishedAt: note.publishedAt,
+        createdAt: note.createdAt,
+        updatedAt: note.updatedAt,
+        recipientCount: note.recipients.length,
+        readCount: note.recipients.filter((recipient) => recipient.readAt !== null).length,
+        recipients: note.recipients.map((recipient) => ({
+          studentId: recipient.studentId,
+          studentName: recipient.student.fullName,
+          studentEmail: recipient.student.email,
+          readAt: recipient.readAt,
+        })),
+      },
+      notifications: notifications.map((notification) => ({
+        id: notification.id,
+        userId: notification.userId,
+        title: notification.title,
+        readAt: notification.readAt,
+        createdAt: notification.createdAt,
+      })),
+    });
   } catch (error) {
     next(error);
   }

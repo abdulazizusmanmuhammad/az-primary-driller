@@ -1,23 +1,32 @@
-import { useCallback, useState } from 'react';
-import { PRIMARY_CLASSES, SUBJECT_CATALOG } from '../data/curriculumPreview';
-import { DEFAULT_TOPICS } from '../data/curriculumTopics';
-import { readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
-
-function loadOrSeed(key, fallback) {
-  const stored = readStorage(key, null);
-  if (Array.isArray(stored) && stored.length > 0) {
-    return stored;
-  }
-  writeStorage(key, fallback);
-  return fallback;
-}
+import { useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../api/client';
 
 export function useCurriculum() {
-  const [classes, setClasses] = useState(() => loadOrSeed(STORAGE_KEYS.CLASSES, PRIMARY_CLASSES));
-  const [subjects, setSubjects] = useState(() =>
-    loadOrSeed(STORAGE_KEYS.SUBJECTS, SUBJECT_CATALOG)
-  );
-  const [topics, setTopics] = useState(() => loadOrSeed(STORAGE_KEYS.TOPICS, DEFAULT_TOPICS));
+
+  const { data: classes = [], isLoading: classesLoading, refetch: refetchClasses } = useQuery({
+    queryKey: ['classes'],
+    queryFn: async () => {
+      const { classes: cls } = await api.get('/api/classes');
+      return cls;
+    },
+  });
+
+  const { data: subjects = [], isLoading: subjectsLoading, refetch: refetchSubjects } = useQuery({
+    queryKey: ['subjects'],
+    queryFn: async () => {
+      const { subjects: subs } = await api.get('/api/subjects');
+      return subs;
+    },
+  });
+
+  const { data: topics = [], isLoading: topicsLoading, refetch: refetchTopics } = useQuery({
+    queryKey: ['topics'],
+    queryFn: async () => {
+      const { topics: tops } = await api.get('/api/topics');
+      return tops;
+    },
+  });
 
   const getTopicsFor = useCallback(
     (classId, subjectId) =>
@@ -30,15 +39,16 @@ export function useCurriculum() {
   );
 
   const reloadCurriculum = useCallback(() => {
-    setClasses(loadOrSeed(STORAGE_KEYS.CLASSES, PRIMARY_CLASSES));
-    setSubjects(loadOrSeed(STORAGE_KEYS.SUBJECTS, SUBJECT_CATALOG));
-    setTopics(loadOrSeed(STORAGE_KEYS.TOPICS, DEFAULT_TOPICS));
-  }, []);
+    refetchClasses();
+    refetchSubjects();
+    refetchTopics();
+  }, [refetchClasses, refetchSubjects, refetchTopics]);
 
   return {
     classes,
     subjects,
     topics,
+    isLoading: classesLoading || subjectsLoading || topicsLoading,
     getTopicsFor,
     reloadCurriculum,
   };

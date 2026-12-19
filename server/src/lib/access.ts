@@ -71,6 +71,51 @@ export async function notifyClassStudents({
   });
 }
 
+export async function notifyClassStudentsDeduped({
+  classId,
+  type,
+  title,
+  message,
+  entityType,
+  entityId,
+}: {
+  classId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  entityType?: string;
+  entityId?: string;
+}) {
+  const studentIds = await getClassStudentIds(classId);
+  if (studentIds.length === 0) return 0;
+
+  const existing = await prisma.notification.findMany({
+    where: {
+      userId: { in: studentIds },
+      type,
+      title,
+      ...(entityType === undefined ? {} : { entityType }),
+      ...(entityId === undefined ? {} : { entityId }),
+    },
+    select: { userId: true },
+  });
+  const notified = new Set(existing.map((item) => item.userId));
+  const pending = studentIds.filter((studentId) => !notified.has(studentId));
+  if (pending.length === 0) return 0;
+
+  await prisma.notification.createMany({
+    data: pending.map((userId) => ({
+      userId,
+      type,
+      title,
+      message,
+      entityType,
+      entityId,
+    })),
+  });
+  return pending.length;
+}
+
 export async function notifyUser({
   userId,
   type,

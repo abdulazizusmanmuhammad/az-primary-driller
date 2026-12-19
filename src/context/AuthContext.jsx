@@ -133,6 +133,35 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const forgotPassword = useCallback(async ({ email }) => {
+    try {
+      await api.post('/auth/forgot-password', {
+        email: email.trim().toLowerCase(),
+      });
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error?.message || 'Unable to process password reset request. Please try again.',
+      };
+    }
+  }, []);
+
+  const resetPassword = useCallback(async ({ token, password }) => {
+    try {
+      await api.post('/auth/reset-password', {
+        token,
+        password,
+      });
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error?.message || 'Unable to reset your password. Please try again.',
+      };
+    }
+  }, []);
+
   const register = useCallback(
     async (payload) => registerStudent(payload),
     [registerStudent]
@@ -185,15 +214,85 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  // Legacy Phase 2 placeholders (will be replaced by /api/admin/* in Phase 2).
-  const decideTeacherApplication = useCallback(() => ({ ok: false, error: 'Pending Phase 2 migration.' }), []);
-  const createAdmin = useCallback(async () => ({ ok: false, error: 'Pending Phase 2 migration.' }), []);
-  const updateCurrentUserProfile = useCallback(() => ({ ok: false, error: 'Pending Phase 2 migration.' }), []);
-  const updateUserById = useCallback(() => ({ ok: false, error: 'Pending Phase 2 migration.' }), []);
+  const decideTeacherApplication = useCallback(
+    async ({ applicationId, decision, decisionNote }) => {
+      try {
+        const data = await api.post(`/api/admin/teacher-applications/${applicationId}/decide`, {
+          decision,
+          decisionNote,
+        });
+        return { ok: true, data };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error?.message || 'Unable to process teacher application decision.',
+        };
+      }
+    },
+    []
+  );
+
+  const createAdmin = useCallback(
+    async ({ name, email, password }) => {
+      try {
+        const data = await api.post('/api/admin/create-admin', {
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password,
+        });
+        return { ok: true, user: data?.user ?? null };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error?.message || 'Unable to create admin account.',
+        };
+      }
+    },
+    []
+  );
+
+  const updateCurrentUserProfile = useCallback(
+    async ({ name, email }) => {
+      try {
+        const data = await api.patch('/api/auth/profile', {
+          name: name?.trim(),
+          email: email?.trim().toLowerCase(),
+        });
+        setCurrentUser(data?.user ?? null);
+        return { ok: true, user: data?.user ?? null };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error?.message || 'Unable to update profile.',
+        };
+      }
+    },
+    []
+  );
+
+  const updateUserById = useCallback(
+    async ({ userId, updates }) => {
+      try {
+        const data = await api.patch(`/api/admin/users/${userId}`, updates);
+        return { ok: true, user: data?.user ?? null };
+      } catch (error) {
+        return {
+          ok: false,
+          error: error?.message || 'Unable to update user.',
+        };
+      }
+    },
+    []
+  );
+
   const resetDemoData = useCallback(() => {
+    if (currentUser?.role !== USER_ROLES.ADMIN) {
+      return { ok: false, error: 'Admin access required.' };
+    }
     writeStorage(STORAGE_KEYS.USERS, []);
     setDataVersion((v) => v + 1);
-  }, []);
+    return { ok: true };
+  }, [currentUser]);
 
   return (
     <AuthContext.Provider
@@ -212,6 +311,8 @@ export function AuthProvider({ children }) {
         applyAsTeacher,
         decideTeacherApplication,
         createAdmin,
+        forgotPassword,
+        resetPassword,
         logout,
         updateCurrentUserProfile,
         updateUserById,

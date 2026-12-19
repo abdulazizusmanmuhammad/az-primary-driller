@@ -1,570 +1,546 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
-  Award,
+  ArrowRight,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
-  FileCheck2,
+  ClipboardList,
+  Clock3,
+  ExternalLink,
   Flame,
   Lock,
+  PlayCircle,
   Sparkles,
-  Star,
+  StickyNote,
   Target,
   Trophy,
-  UserCheck,
+  Video,
 } from 'lucide-react';
+import { api } from '../../api/client';
 import StudentWelcomeIllustration from '../../components/illustrations/StudentWelcomeIllustration';
+import {
+  formatCountdown,
+  formatLearningDate,
+  formatLearningDateTime,
+} from '../../components/learning/LearningUtils';
+import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
-import BadgeIcon from '../../components/ui/BadgeIcon';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import ProgressBar from '../../components/ui/ProgressBar';
 import StateDisplay from '../../components/ui/StateDisplay';
 import SubjectIcon from '../../components/ui/SubjectIcon';
-import { ACHIEVEMENT_BADGES } from '../../data/achievements';
-import { PRIMARY_CLASSES, SUBJECT_CATALOG } from '../../data/curriculumPreview';
 import { useAuth } from '../../hooks/useAuth';
-import { useExaminations } from '../../hooks/useExaminations';
-import { useStudentAttempts } from '../../hooks/useStudentAttempts';
-import { useStudentProgress } from '../../hooks/useStudentProgress';
 import { ROUTES } from '../../utils/routes';
-import '../public/PublicPages.css';
+import '../learning/LearningPages.css';
+import '../notes/NotesPages.css';
 import './StudentPages.css';
 
-const SUBJECT_FILTERS = [
-  { id: 'all', label: 'All 9 Subjects' },
-  { id: 'started', label: 'In Progress' },
-  { id: 'unstarted', label: 'Ready to Start' },
-];
-
-const DAILY_GOAL_PRESETS = [10, 15, 20, 30];
+function formatNoteDate(value) {
+  if (!value) return '';
+  return new Intl.DateTimeFormat('en-NG', { day: 'numeric', month: 'short' }).format(
+    new Date(value)
+  );
+}
 
 export default function StudentDashboardPage() {
-  const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { progress, setDailyGoalTarget } = useStudentProgress(currentUser?.id);
-  const { examinations } = useExaminations();
-  const { attempts } = useStudentAttempts(currentUser?.id);
-
-  const [subjectFilter, setSubjectFilter] = useState('all');
-  const [selectedSubjectId, setSelectedSubjectId] = useState(SUBJECT_CATALOG[0].id);
-
-  const activeClass =
-    PRIMARY_CLASSES.find((cls) => cls.id === currentUser?.classId) || PRIMARY_CLASSES[0];
-  const classExams = examinations.filter(
-    (exam) => exam.isPublished && exam.classId === activeClass.id
-  );
-  const examAttempts = attempts.filter((attempt) => attempt.mode === 'exam' && attempt.examId);
-  const bestAttemptByExam = examAttempts.reduce((map, attempt) => {
-    const current = map[attempt.examId];
-    if (!current || (attempt.scorePercent || 0) > (current.scorePercent || 0)) {
-      map[attempt.examId] = attempt;
-    }
-    return map;
-  }, {});
-
-  const firstName = currentUser?.name?.split(' ')[0] || 'Scholar';
-  const goalPct = Math.min(
-    100,
-    Math.round((progress.dailyGoalCompleted / Math.max(1, progress.dailyGoalTarget)) * 100)
-  );
-
-  const filteredSubjects = SUBJECT_CATALOG.filter((subj) => {
-    const subjData = progress.subjectProgress?.[subj.id] || { drillsCompleted: 0 };
-    if (subjectFilter === 'started') return subjData.drillsCompleted > 0;
-    if (subjectFilter === 'unstarted') return subjData.drillsCompleted === 0;
-    return true;
+  const learningQuery = useQuery({
+    queryKey: ['student', 'learning', 'home'],
+    queryFn: () => api.get('/student/learning/home'),
+    staleTime: 20_000,
+  });
+  const notesQuery = useQuery({
+    queryKey: ['student', 'notes', 'summary'],
+    queryFn: () => api.get('/student/notes?pageSize=3'),
   });
 
-  const selectedSubject =
-    SUBJECT_CATALOG.find((s) => s.id === selectedSubjectId) || SUBJECT_CATALOG[0];
-  const selectedSubjectData = progress.subjectProgress?.[selectedSubject.id] || {
-    masteryPercent: 0,
-    drillsCompleted: 0,
-    starsEarned: 0,
-    milestoneLabel: 'Ready to Start',
-  };
+  const home = learningQuery.data;
+  const firstName = home?.student?.fullName?.split(' ')[0] || currentUser?.name?.split(' ')[0] || 'Scholar';
+  const recentNotes = notesQuery.data?.notes ?? [];
+  const unreadNotes = notesQuery.data?.unreadCount ?? 0;
+  const weeklyTopics = home?.weeklyTopics ?? [];
+  const pendingTests = home?.pendingTests ?? [];
+  const subjects = home?.subjects ?? [];
+  const liveClass = home?.upcomingLiveClass;
+  const progress = home?.progress;
 
-  const unlockedCount = progress.unlockedBadgeIds.length;
-  const previewBadges = ACHIEVEMENT_BADGES.slice(0, 4);
+  if (learningQuery.isLoading) {
+    return <StateDisplay type="loading" title="Loading your learning week…" />;
+  }
+
+  if (learningQuery.error) {
+    return (
+      <Alert variant="error" title="Could not load your learning dashboard">
+        {learningQuery.error.message || 'Please try again.'}
+      </Alert>
+    );
+  }
 
   return (
     <div className="student-stack">
-      {/* Cheerful Student Greeting Hero */}
       <section className="student-hero" aria-labelledby="student-welcome-heading">
         <div>
           <Badge variant="accent">
             <Sparkles size={14} aria-hidden="true" />
-            {activeClass.name} · Daily Learning Hub
+            {home?.student?.className || currentUser?.className || 'Primary'} · Week{' '}
+            {home?.academic?.currentWeek ?? 1} of {home?.academic?.totalWeeks ?? 12}
           </Badge>
           <h1 id="student-welcome-heading" className="student-hero__title">
-            Hello, {firstName}! Ready to Earn More Stars Today?
+            {firstName}, your weekly learning adventure is ready!
           </h1>
           <p className="student-hero__text">
-            Pick a subject below to check your progress, adjust your daily goal, and explore{' '}
-            {activeClass.name} topics.
+            {progress?.pendingTopics
+              ? `${progress.pendingTopics} ${progress.pendingTopics === 1 ? 'topic is' : 'topics are'} waiting for you this term. Read the notes, complete your practice tests, then unlock the topic mock.`
+              : 'You have completed every available topic. Keep your streak alive by reviewing a topic or checking your upcoming live class.'}
           </p>
           <div className="student-hero__actions">
-            <Button to={ROUTES.STUDENT_CLASSES} variant="primary" size="lg">
+            <Button to={ROUTES.STUDENT_SUBJECTS} variant="primary" size="lg">
               <BookOpen size={18} aria-hidden="true" />
-              Start Learning
+              Start learning
             </Button>
-            <Button to={ROUTES.STUDENT_EXAMS} variant="primary" size="lg">
-              <FileCheck2 size={18} aria-hidden="true" />
-              My Exams
+            <Button to={ROUTES.STUDENT_LIVE_CLASSES} variant="accent" size="lg">
+              <Video size={18} aria-hidden="true" />
+              Live classes
             </Button>
-            <Button to={ROUTES.STUDENT_ACHIEVEMENTS} variant="accent" size="lg">
-              <Award size={18} aria-hidden="true" />
-              My Badges ({unlockedCount}/{ACHIEVEMENT_BADGES.length})
-            </Button>
-            <Button to={ROUTES.STUDENT_HISTORY} variant="outline" size="lg">
-              <Target size={18} aria-hidden="true" />
-              My History
-            </Button>
-            <Button to={ROUTES.STUDENT_PROFILE} variant="outline" size="lg">
-              <UserCheck size={18} aria-hidden="true" />
-              Class &amp; Profile
-            </Button>
+            {pendingTests[0] && (
+              <Button
+                to={`/student/learning-tests/practice/${pendingTests[0].id}`}
+                variant="primary"
+                size="lg"
+                className="student-hero__secondary"
+              >
+                <ClipboardList size={18} aria-hidden="true" />
+                Next test
+              </Button>
+            )}
           </div>
         </div>
-
         <div className="student-hero__visual">
           <StudentWelcomeIllustration />
         </div>
       </section>
 
-      {/* Gamification Stats Row */}
-      <section aria-label="Learning rewards and daily goal">
-        <div className="gamification-grid">
-          <Card variant="playful" className="stat-tile">
-            <div className="stat-tile__top">
-              <span className="stat-tile__label">Stars Earned</span>
-              <span className="stat-tile__icon" style={{ backgroundColor: '#FEFCE8', color: '#D97706' }}>
-                <Star size={22} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="stat-tile__value">{progress.stars}</div>
-            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-              Earned from accurate quiz answers
+      <section aria-labelledby="student-notes-heading">
+        <Card className="notes-summary-card">
+          <div className="notes-summary-head">
+            <h2 id="student-notes-heading">
+              <StickyNote size={20} aria-hidden="true" />
+              My Notes
+              {unreadNotes > 0 && <Badge variant="warning">{unreadNotes} new</Badge>}
+            </h2>
+            <Button to={ROUTES.STUDENT_NOTES} variant="outline" size="sm">
+              View all notes
+              <ArrowRight size={14} aria-hidden="true" />
+            </Button>
+          </div>
+
+          {notesQuery.isLoading ? (
+            <p className="notes-muted" style={{ margin: 0 }}>
+              Loading your notes…
+            </p>
+          ) : notesQuery.error ? (
+            <p className="notes-muted" style={{ margin: 0 }}>
+              Notes could not be loaded right now.
+            </p>
+          ) : recentNotes.length === 0 ? (
+            <p className="notes-muted" style={{ margin: 0 }}>
+              No notes from your teachers yet. Check back soon!
+            </p>
+          ) : (
+            <ul className="notes-summary-list">
+              {recentNotes.map((note) => (
+                <li key={note.id}>
+                  <Link to={`${ROUTES.STUDENT_NOTES}/${note.id}`} className="notes-summary-item">
+                    <span
+                      className={`notes-summary-dot ${
+                        note.isRead ? '' : 'notes-summary-dot--unread'
+                      }`.trim()}
+                      aria-hidden="true"
+                    />
+                    <span className="notes-summary-item__body">
+                      <span className="notes-summary-item__title">{note.title}</span>
+                      <span className="notes-summary-item__meta">
+                        {note.subjectName} · {note.teacherName} · {formatNoteDate(note.publishedAt)}
+                      </span>
+                    </span>
+                    {!note.isRead && <Badge variant="warning">New</Badge>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
+
+      <section aria-label="Your weekly progress">
+        <div className="learning-stat-grid">
+          <Card className="learning-stat">
+            <span className="learning-stat__label">
+              <Target size={16} aria-hidden="true" />
+              This week
             </span>
+            <span className="learning-stat__value">
+              {progress?.weeklyCompleted ?? 0}/{progress?.weeklyTopics ?? 0}
+            </span>
+            <span className="learning-stat__hint">Topics completed this week</span>
+            <ProgressBar value={progress?.weeklyPercent ?? 0} label="Weekly progress" />
+          </Card>
+          <Card className="learning-stat">
+            <span className="learning-stat__label">
+              <Trophy size={16} aria-hidden="true" />
+              Overall
+            </span>
+            <span className="learning-stat__value">{progress?.overallPercent ?? 0}%</span>
+            <span className="learning-stat__hint">
+              {progress?.completedTopics ?? 0} of {progress?.availableTopics ?? 0} available topics
+            </span>
+            <ProgressBar value={progress?.overallPercent ?? 0} label="Term progress" />
+          </Card>
+          <Card className="learning-stat">
+            <span className="learning-stat__label">
+              <ClipboardList size={16} aria-hidden="true" />
+              Tests waiting
+            </span>
+            <span className="learning-stat__value">{pendingTests.length}</span>
+            <span className="learning-stat__hint">
+              {home?.completedTests?.length ?? 0} practice tests completed
+            </span>
+            <Button to={ROUTES.STUDENT_HISTORY} variant="outline" size="sm">
+              View results
+            </Button>
+          </Card>
+          <Card className="learning-stat">
+            <span className="learning-stat__label">
+              <Lock size={16} aria-hidden="true" />
+              Coming soon
+            </span>
+            <span className="learning-stat__value">{progress?.lockedTopics ?? 0}</span>
+            <span className="learning-stat__hint">Topics unlock week by week</span>
+            <Link to={ROUTES.STUDENT_SUBJECTS} className="learning-pill learning-pill--primary">
+              Explore subjects
+              <ArrowRight size={13} aria-hidden="true" />
+            </Link>
+          </Card>
+        </div>
+      </section>
+
+      <div className="learning-grid learning-grid--two">
+        <section aria-labelledby="weekly-learning-heading">
+          <Card>
+            <div className="learning-section-head">
+              <div>
+                <h2 id="weekly-learning-heading">
+                  <Flame size={20} aria-hidden="true" />
+                  This week&apos;s topics
+                </h2>
+                <p>
+                  {home?.academic?.term?.name} · {formatLearningDate(home?.academic?.weekStartsAt)} –{' '}
+                  {formatLearningDate(home?.academic?.weekEndsAt)}
+                </p>
+              </div>
+              <Button to={ROUTES.STUDENT_SUBJECTS} variant="outline" size="sm">
+                All subjects
+                <ArrowRight size={14} aria-hidden="true" />
+              </Button>
+            </div>
+
+            {weeklyTopics.length === 0 ? (
+              <div className="learning-empty">
+                <strong>No topics released this week yet.</strong>
+                Your next set of lessons will appear here when your teacher publishes them.
+              </div>
+            ) : (
+              <div className="learning-topic-list">
+                {weeklyTopics.map((topic) => {
+                  const subject = subjects.find((item) => item.id === topic.subjectId);
+                  return (
+                    <Link
+                      key={topic.id}
+                      to={`/student/topics/${topic.id}`}
+                      className="learning-topic-row"
+                    >
+                      <span
+                        className="learning-topic-row__icon"
+                        style={
+                          subject?.bg
+                            ? { backgroundColor: subject.bg, color: subject.color || '#1d4ed8' }
+                            : undefined
+                        }
+                      >
+                        <SubjectIcon iconName={subject?.iconName} size={20} />
+                      </span>
+                      <span className="learning-topic-row__body">
+                        <span className="learning-topic-row__title">{topic.title}</span>
+                        <span className="learning-topic-row__meta">
+                          <span>{topic.subjectName}</span>
+                          <span>·</span>
+                          <span>{topic.estimatedMinutes ? `${topic.estimatedMinutes} min` : 'Self-paced'}</span>
+                        </span>
+                        <span className="learning-meta" style={{ marginTop: '0.35rem' }}>
+                          <span className="learning-pill">
+                            <StickyNote size={12} aria-hidden="true" />
+                            {topic.notesRead ? 'Notes read' : 'Notes to read'}
+                          </span>
+                          <span
+                            className={`learning-pill ${
+                              topic.allRequiredTestsCompleted ? 'learning-pill--success' : ''
+                            }`}
+                          >
+                            <ClipboardList size={12} aria-hidden="true" />
+                            {topic.allRequiredTestsCompleted ? 'Tests done' : 'Tests pending'}
+                          </span>
+                          {topic.mockCompleted && (
+                            <span className="learning-pill learning-pill--success">
+                              <CheckCircle2 size={12} aria-hidden="true" />
+                              Mock done
+                            </span>
+                          )}
+                        </span>
+                      </span>
+                      <span className="learning-topic-row__action">
+                        {topic.isCompleted ? (
+                          <Badge variant="secondary">Completed</Badge>
+                        ) : (
+                          <Button variant="primary" size="sm">
+                            {topic.notesRead ? 'Continue' : 'Start'}
+                            <ArrowRight size={14} aria-hidden="true" />
+                          </Button>
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </section>
+
+        <div className="learning-stack">
+          <Card>
+            <div className="learning-section-head">
+              <h2>
+                <ClipboardList size={19} aria-hidden="true" />
+                Practice waiting
+              </h2>
+            </div>
+            {pendingTests.length === 0 ? (
+              <div className="learning-empty">
+                <strong>All caught up.</strong>
+                Every released practice test has been attempted.
+              </div>
+            ) : (
+              <div className="learning-topic-list">
+                {pendingTests.slice(0, 4).map((test) => (
+                  <Link
+                    key={test.id}
+                    to={`/student/learning-tests/practice/${test.id}`}
+                    className="learning-topic-row"
+                  >
+                    <span className="learning-topic-row__icon">
+                      <PlayCircle size={20} aria-hidden="true" />
+                    </span>
+                    <span className="learning-topic-row__body">
+                      <span className="learning-topic-row__title">{test.title}</span>
+                      <span className="learning-topic-row__meta">
+                        <span>{test.subjectName}</span>
+                        <span>·</span>
+                        <span>{test.questionCount} questions</span>
+                        {test.durationMinutes ? (
+                          <>
+                            <span>·</span>
+                            <span>{test.durationMinutes} min</span>
+                          </>
+                        ) : null}
+                      </span>
+                    </span>
+                    <ArrowRight size={17} aria-hidden="true" />
+                  </Link>
+                ))}
+              </div>
+            )}
           </Card>
 
-          <Card variant="playful" className="stat-tile">
-            <div className="stat-tile__top">
-              <span className="stat-tile__label">Learning Points</span>
-              <span className="stat-tile__icon" style={{ backgroundColor: '#EFF6FF', color: '#2563EB' }}>
-                <Trophy size={22} aria-hidden="true" />
-              </span>
+          <Card>
+            <div className="learning-section-head">
+              <h2>
+                <Video size={19} aria-hidden="true" />
+                Next live class
+              </h2>
+              <Link to={ROUTES.STUDENT_LIVE_CLASSES} className="learning-pill learning-pill--primary">
+                All classes
+              </Link>
             </div>
-            <div className="stat-tile__value">{progress.learningPoints}</div>
-            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-              Keep practising to climb milestones
-            </span>
+            {liveClass ? (
+              <div className="learning-stack">
+                <div>
+                  <Badge variant="info">{liveClass.status?.replaceAll('_', ' ') || 'Scheduled'}</Badge>
+                  <h3 style={{ margin: '0.5rem 0 0.2rem' }}>{liveClass.title}</h3>
+                  <p className="text-secondary" style={{ margin: 0 }}>
+                    {liveClass.subject?.name} · {formatLearningDateTime(liveClass.startsAt)}
+                  </p>
+                </div>
+                <span className="learning-pill">
+                  <Clock3 size={13} aria-hidden="true" />
+                  {formatCountdown(liveClass.startsAt)}
+                </span>
+                {liveClass.joinAvailable && liveClass.meetingUrl ? (
+                  <Button
+                    href={liveClass.meetingUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    variant="primary"
+                  >
+                    <ExternalLink size={15} aria-hidden="true" />
+                    Join class
+                  </Button>
+                ) : (
+                  <p className="live-join-note">
+                    The join button appears 15 minutes before the class starts.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="learning-empty">
+                <strong>No live class scheduled.</strong>
+                Your teacher will add a meeting link when the next class is ready.
+              </div>
+            )}
           </Card>
+        </div>
+      </div>
 
-          <Card variant="playful" className="stat-tile">
-            <div className="stat-tile__top">
-              <span className="stat-tile__label">Study Streak</span>
-              <span className="stat-tile__icon" style={{ backgroundColor: '#FFF7ED', color: '#EA580C' }}>
-                <Flame size={22} aria-hidden="true" />
-              </span>
-            </div>
-            <div className="stat-tile__value">
-              {progress.streakDays} {progress.streakDays === 1 ? 'Day' : 'Days'}
-            </div>
-            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-              {progress.streakDays > 0
-                ? 'Awesome consistency — keep going!'
-                : 'Complete your first drill to start a streak!'}
-            </span>
-          </Card>
-
-          <Card variant="playful" className="stat-tile">
-            <div className="stat-tile__top">
-              <span className="stat-tile__label">Daily Goal</span>
-              <span className="stat-tile__icon" style={{ backgroundColor: '#ECFDF5', color: '#10B981' }}>
-                <Target size={22} aria-hidden="true" />
-              </span>
-            </div>
-            <ProgressBar
-              value={progress.dailyGoalCompleted}
-              max={progress.dailyGoalTarget}
-              label={`${progress.dailyGoalCompleted} / ${progress.dailyGoalTarget} questions`}
-              valueText={`${goalPct}%`}
-              color="var(--color-secondary)"
-              size="lg"
-            />
-            <div className="goal-presets" aria-label="Change daily question target">
-              {DAILY_GOAL_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  className={`goal-preset-btn ${
-                    progress.dailyGoalTarget === preset ? 'goal-preset-btn--active' : ''
-                  }`.trim()}
-                  onClick={() => setDailyGoalTarget(preset)}
+      <section aria-labelledby="dashboard-subjects-heading">
+        <div className="learning-section-head">
+          <div>
+            <h2 id="dashboard-subjects-heading">
+              <BookOpen size={20} aria-hidden="true" />
+              Your subjects
+            </h2>
+            <p>Open a subject to see every topic and week.</p>
+          </div>
+        </div>
+        <div className="learning-subject-grid">
+          {subjects.map((subject) => (
+            <Card key={subject.id} className="learning-subject-card" interactive>
+              <div className="learning-subject-card__top">
+                <span
+                  className="learning-subject-card__icon"
+                  style={{ backgroundColor: subject.bg || 'var(--color-primary-soft)', color: subject.color || 'var(--color-primary)' }}
                 >
-                  {preset} Qs
-                </button>
+                  <SubjectIcon iconName={subject.iconName} size={22} />
+                </span>
+                <Badge variant={subject.progressPercent >= 100 ? 'secondary' : 'neutral'}>
+                  {subject.progressPercent}%
+                </Badge>
+              </div>
+              <div>
+                <h3>{subject.name}</h3>
+                <p>{subject.shortDesc}</p>
+              </div>
+              <ProgressBar value={subject.progressPercent} />
+              <div className="learning-subject-card__foot">
+                <span>
+                  {subject.completedTopics}/{subject.availableTopics} available complete
+                </span>
+                <Link
+                  to={`${ROUTES.STUDENT_SUBJECTS}/${subject.id}`}
+                  aria-label={`Open ${subject.name}`}
+                  className="ui-btn ui-btn--outline ui-btn--sm"
+                >
+                  Open
+                  <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="dashboard-results-heading">
+        <Card>
+          <div className="learning-section-head">
+            <div>
+              <h2 id="dashboard-results-heading">
+                <Trophy size={20} aria-hidden="true" />
+                Recent test results
+              </h2>
+              <p>Your latest submitted practice tests and topic mocks.</p>
+            </div>
+            <Button to={ROUTES.STUDENT_HISTORY} variant="outline" size="sm">
+              Full history
+            </Button>
+          </div>
+          {home?.recentResults?.length ? (
+            <div className="learning-result-list">
+              {home.recentResults.map((result) => (
+                <Link
+                  key={result.id}
+                  to={`/student/learning-results/${result.id}`}
+                  className="learning-topic-row"
+                >
+                  <span className="learning-topic-row__icon">
+                    <Trophy size={20} aria-hidden="true" />
+                  </span>
+                  <span className="learning-topic-row__body">
+                    <span className="learning-topic-row__title">{result.title}</span>
+                    <span className="learning-topic-row__meta">
+                      <span>{result.subjectName}</span>
+                      <span>·</span>
+                      <span>{result.topicTitle}</span>
+                      <span>·</span>
+                      <span>{formatLearningDate(result.submittedAt)}</span>
+                    </span>
+                  </span>
+                  <Badge variant={result.percent >= 50 ? 'secondary' : 'warning'}>
+                    {result.percent}%
+                  </Badge>
+                </Link>
               ))}
             </div>
-          </Card>
-        </div>
-      </section>
-
-      {/* Subject Cards Grid */}
-      <section aria-labelledby="student-subjects-heading">
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-3)',
-            marginBottom: 'var(--space-4)',
-          }}
-        >
-          <div>
-            <h2 id="student-subjects-heading" style={{ marginBottom: 4 }}>
-              My {activeClass.name} Subjects
-            </h2>
-            <p className="text-secondary" style={{ marginBottom: 0, fontSize: 'var(--text-sm)' }}>
-              Click any subject card to inspect its milestone and {activeClass.name} focus preview.
-            </p>
-          </div>
-
-          <div className="filter-pills" style={{ marginBottom: 0 }} role="tablist" aria-label="Filter subjects">
-            {SUBJECT_FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="tab"
-                aria-selected={subjectFilter === f.id}
-                className={`filter-pill ${subjectFilter === f.id ? 'filter-pill--active' : ''}`.trim()}
-                onClick={() => setSubjectFilter(f.id)}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {filteredSubjects.length === 0 ? (
-          <StateDisplay
-            type="empty"
-            title="No subjects in this filter yet"
-            message="Switch back to All 10 Subjects to pick a subject and get started."
-            actionLabel="Show All Subjects"
-            onAction={() => setSubjectFilter('all')}
-          />
-        ) : (
-          <div className="student-subjects-grid">
-            {filteredSubjects.map((subject) => {
-              const subjProgress = progress.subjectProgress?.[subject.id] || {
-                masteryPercent: 0,
-                drillsCompleted: 0,
-                starsEarned: 0,
-                milestoneLabel: 'Ready to Start',
-              };
-              const isSelected = selectedSubject.id === subject.id;
-              return (
-                <Card
-                  key={subject.id}
-                  as="button"
-                  type="button"
-                  interactive
-                  className={`student-subject-card ${
-                    isSelected ? 'student-subject-card--selected' : ''
-                  }`.trim()}
-                  onClick={() => setSelectedSubjectId(subject.id)}
-                >
-                  <div className="student-subject-card__head">
-                    <div
-                      className="student-subject-card__icon"
-                      style={{ backgroundColor: subject.bg, color: subject.color }}
-                    >
-                      <SubjectIcon iconName={subject.iconName} size={24} color={subject.color} />
-                    </div>
-                    <Badge variant={subjProgress.drillsCompleted > 0 ? 'secondary' : 'neutral'}>
-                      {subjProgress.milestoneLabel}
-                    </Badge>
-                  </div>
-
-                  <div>
-                    <h3 style={{ fontSize: 'var(--text-lg)', marginBottom: 4 }}>{subject.name}</h3>
-                    <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
-                      {subject.shortDesc}
-                    </p>
-                  </div>
-
-                  <ProgressBar
-                    value={subjProgress.masteryPercent}
-                    max={100}
-                    label="Mastery"
-                    color={subject.color}
-                  />
-
-                  <div className="student-subject-card__meta">
-                    <span>{subjProgress.drillsCompleted} drills completed</span>
-                    <span>⭐ {subjProgress.starsEarned} stars</span>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Selected Subject Spotlight */}
-      <Card className="subject-spotlight" aria-live="polite">
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-4)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-            <div
-              className="student-subject-card__icon"
-              style={{ backgroundColor: '#FFFFFF', color: selectedSubject.color }}
-            >
-              <SubjectIcon iconName={selectedSubject.iconName} size={24} color={selectedSubject.color} />
+          ) : (
+            <div className="learning-empty">
+              <strong>No results yet.</strong>
+              Complete a practice test to see your score here.
             </div>
+          )}
+        </Card>
+      </section>
+
+      <section aria-label="Weekly learning calendar">
+        <Card>
+          <div className="learning-section-head">
             <div>
-              <Badge variant="primary">
-                {activeClass.name} · {selectedSubjectData.milestoneLabel}
-              </Badge>
-              <h3 style={{ marginTop: 'var(--space-1)', marginBottom: 2 }}>{selectedSubject.name}</h3>
-              <p className="text-secondary" style={{ marginBottom: 0, fontSize: 'var(--text-sm)' }}>
-                {selectedSubject.shortDesc} Mastery: {selectedSubjectData.masteryPercent}% (
-                {selectedSubjectData.drillsCompleted} drills completed).
+              <h2>
+                <CalendarDays size={20} aria-hidden="true" />
+                Week at a glance
+              </h2>
+              <p>
+                {formatLearningDate(home?.academic?.weekStartsAt)} to{' '}
+                {formatLearningDate(home?.academic?.weekEndsAt)}
               </p>
             </div>
           </div>
-
-          <Button to={ROUTES.STUDENT_CLASSES} variant="primary" size="sm">
-            <BookOpen size={15} aria-hidden="true" />
-            Change Class ({activeClass.name})
-          </Button>
-        </div>
-        <div className="student-hero__actions" style={{ marginTop: 'var(--space-4)' }}>
-          <Button
-            to={`${ROUTES.STUDENT_SUBJECTS}/${activeClass.id}`}
-            variant="accent"
-            size="sm"
-          >
-            Browse {selectedSubject.name} Topics
-          </Button>
-          <Button to={ROUTES.STUDENT_HISTORY} variant="outline" size="sm">
-            View My History
-          </Button>
-        </div>
-      </Card>
-
-      {/* Mock Examinations */}
-      <section aria-labelledby="student-exams-heading">
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-3)',
-            marginBottom: 'var(--space-4)',
-          }}
-        >
-          <div>
-            <h2 id="student-exams-heading" style={{ marginBottom: 4 }}>
-              {activeClass.name} Mock Examinations
-            </h2>
-            <p className="text-secondary" style={{ marginBottom: 0, fontSize: 'var(--text-sm)' }}>
-              Timed practice assessments published by your teachers and administrators.
-            </p>
+          <div className="learning-meta">
+            <span className="learning-pill learning-pill--primary">
+              <BookOpen size={13} aria-hidden="true" />
+              {weeklyTopics.length} topics released
+            </span>
+            <span className="learning-pill">
+              <CheckCircle2 size={13} aria-hidden="true" />
+              {progress?.weeklyCompleted ?? 0} completed
+            </span>
+            <span className="learning-pill">
+              <ClipboardList size={13} aria-hidden="true" />
+              {pendingTests.length} tests pending
+            </span>
+            <span className="learning-pill">
+              <Lock size={13} aria-hidden="true" />
+              {progress?.lockedTopics ?? 0} locked
+            </span>
           </div>
-          <Button to={ROUTES.STUDENT_EXAMS} variant="outline" size="sm">
-            View All My Exams
-          </Button>
-        </div>
-
-        {classExams.length === 0 ? (
-          <StateDisplay
-            type="empty"
-            title="No published mock examinations yet"
-            message={`When a mock exam is published for ${activeClass.name}, it will appear here.`}
-            actionLabel="Explore Topics"
-            onAction={() => navigate(`${ROUTES.STUDENT_SUBJECTS}/${activeClass.id}`)}
-          />
-        ) : (
-          <div className="student-subjects-grid">
-            {classExams.map((exam) => {
-              const examSubject = SUBJECT_CATALOG.find((subject) => subject.id === exam.subjectId);
-              const bestAttempt = bestAttemptByExam[exam.id];
-              return (
-                <Card key={exam.id} variant="elevated" className="student-subject-card">
-                  <div className="student-subject-card__head">
-                    <div
-                      className="student-subject-card__icon"
-                      style={{
-                        backgroundColor: examSubject?.bg || 'var(--color-primary-soft)',
-                        color: examSubject?.color || 'var(--color-primary)',
-                      }}
-                    >
-                      <SubjectIcon
-                        iconName={examSubject?.iconName || 'BookOpen'}
-                        size={22}
-                        color={examSubject?.color || '#2563EB'}
-                      />
-                    </div>
-                    <Badge variant={bestAttempt ? 'accent' : 'secondary'}>
-                      {bestAttempt ? (
-                        <>
-                          <CheckCircle2 size={12} aria-hidden="true" />
-                          Completed
-                        </>
-                      ) : (
-                        'Mock Exam'
-                      )}
-                    </Badge>
-                  </div>
-
-                  <div>
-                    <h3 style={{ fontSize: 'var(--text-lg)', marginBottom: 4 }}>{exam.title}</h3>
-                    <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
-                      {examSubject?.name || exam.subjectId} · {exam.questionCount || 0} questions ·{' '}
-                      {exam.durationMinutes} mins
-                    </p>
-                  </div>
-
-                  <div className="student-subject-card__meta">
-                    <span>
-                      {bestAttempt
-                        ? `Best score: ${bestAttempt.scorePercent}%`
-                        : `Pass mark: ${exam.passingMarks}`}
-                    </span>
-                    <Button
-                      to={
-                        bestAttempt
-                          ? ROUTES.STUDENT_RESULTS.replace(':attemptId', bestAttempt.id)
-                          : ROUTES.STUDENT_EXAM.replace(':examId', exam.id)
-                      }
-                      variant={bestAttempt ? 'outline' : 'primary'}
-                      size="sm"
-                    >
-                      {bestAttempt ? 'View Result' : 'Start Exam'}
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* Achievement Badges Preview */}
-      <section aria-labelledby="student-badges-heading">
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 'var(--space-3)',
-            marginBottom: 'var(--space-4)',
-          }}
-        >
-          <div>
-            <h2 id="student-badges-heading" style={{ marginBottom: 4 }}>
-              Badges &amp; Achievements
-            </h2>
-            <p className="text-secondary" style={{ marginBottom: 0, fontSize: 'var(--text-sm)' }}>
-              You have unlocked {unlockedCount} of {ACHIEVEMENT_BADGES.length} educational badges.
-            </p>
-          </div>
-          <Button to={ROUTES.STUDENT_ACHIEVEMENTS} variant="outline" size="sm">
-            View All Badges
-          </Button>
-        </div>
-
-        <div className="badges-grid">
-          {previewBadges.map((badge) => {
-            const unlocked = progress.unlockedBadgeIds.includes(badge.id);
-            return (
-              <Card
-                key={badge.id}
-                className={`achievement-card ${!unlocked ? 'achievement-card--locked' : ''}`.trim()}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div
-                    className="achievement-card__icon"
-                    style={{ backgroundColor: badge.bg, color: badge.color }}
-                  >
-                    <BadgeIcon name={badge.icon} size={22} color={badge.color} />
-                  </div>
-                  <Badge variant={unlocked ? 'secondary' : 'neutral'}>
-                    {unlocked ? (
-                      <>
-                        <CheckCircle2 size={12} aria-hidden="true" />
-                        Unlocked
-                      </>
-                    ) : (
-                      <>
-                        <Lock size={12} aria-hidden="true" />
-                        Locked
-                      </>
-                    )}
-                  </Badge>
-                </div>
-                <h3 style={{ fontSize: 'var(--text-base)', marginTop: 'var(--space-2)', marginBottom: 0 }}>
-                  {badge.title}
-                </h3>
-                <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginBottom: 0 }}>
-                  {badge.description}
-                </p>
-              </Card>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Recent Activity */}
-      <section aria-labelledby="student-activity-heading">
-        <h2 id="student-activity-heading" style={{ marginBottom: 'var(--space-3)' }}>
-          Recent Learning Activity
-        </h2>
-
-        {progress.recentActivities.length === 0 ? (
-          <StateDisplay
-            type="empty"
-            title="No drills completed yet"
-            message="Your recent practice sessions, challenges, and examination scores will appear here once you complete a quiz."
-            actionLabel="Start Learning"
-            onAction={() => navigate(ROUTES.STUDENT_CLASSES)}
-          />
-        ) : (
-          <Card>
-            <div className="activity-list">
-              {progress.recentActivities.map((act) => (
-                <div key={act.id} className="activity-item">
-                  <div>
-                    <div style={{ fontWeight: 700 }}>
-                      {act.subjectName} — {act.topic}
-                    </div>
-                    <div className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-                      {act.mode} · {act.dateLabel}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                    <Badge variant="primary">{act.scoreText}</Badge>
-                    <Badge variant="accent">+{act.starsAwarded} ⭐</Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        )}
+        </Card>
       </section>
     </div>
   );
