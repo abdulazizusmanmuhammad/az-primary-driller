@@ -15,11 +15,24 @@ export default function ClassSelectionPage() {
   const { currentUser, updateCurrentUserProfile } = useAuth();
   const { classes, subjects, getTopicsFor } = useCurriculum();
   const [classNotice, setClassNotice] = useState('');
+  const [classError, setClassError] = useState('');
+  const [savingClassId, setSavingClassId] = useState('');
 
-  function handleSetActiveClass(cls) {
-    const res = updateCurrentUserProfile({ classId: cls.id });
-    if (res.ok) {
+  async function handleSetActiveClass(cls) {
+    setSavingClassId(cls.id);
+    setClassNotice('');
+    setClassError('');
+    try {
+      const res = await updateCurrentUserProfile({ classId: cls.id });
+      if (!res.ok) {
+        setClassError(res.error || 'Could not update your active class.');
+        return;
+      }
       setClassNotice(`Your active class has been updated to ${cls.name}.`);
+    } catch (error) {
+      setClassError(error?.message || 'Could not update your active class.');
+    } finally {
+      setSavingClassId('');
     }
   }
 
@@ -45,6 +58,12 @@ export default function ClassSelectionPage() {
       {classNotice && (
         <Alert variant="success" title="Active Class Updated">
           {classNotice}
+        </Alert>
+      )}
+
+      {classError && (
+        <Alert variant="error" title="Could Not Update Class">
+          {classError}
         </Alert>
       )}
 
@@ -96,8 +115,13 @@ export default function ClassSelectionPage() {
                   <ArrowRight size={14} aria-hidden="true" />
                 </Button>
                 {!isActive && (
-                  <Button variant="outline" size="sm" onClick={() => handleSetActiveClass(cls)}>
-                    Set as My Class
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleSetActiveClass(cls)}
+                    disabled={savingClassId === cls.id}
+                  >
+                    {savingClassId === cls.id ? 'Saving…' : 'Set as My Class'}
                   </Button>
                 )}
               </div>

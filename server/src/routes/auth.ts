@@ -1,4 +1,4 @@
-import { ApprovalStatus, UserRole } from '@prisma/client';
+import { ApprovalStatus, UserRole, type Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { Router, type Request, type Response } from 'express';
@@ -6,7 +6,9 @@ import { z } from 'zod';
 import { env } from '../config/env.js';
 import { prisma } from '../db/prisma.js';
 import { createOpaqueToken, hashToken } from '../lib/crypto.js';
-import { requireAuth, toAuthUser } from '../middleware/auth.js';
+import { isPasswordResetEmailConfigured, sendPasswordResetEmail } from '../lib/email.js';
+import { logger } from '../lib/logger.js';
+import { requireAuth, requireCsrf, toAuthUser } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
 
 const router = Router();
@@ -41,13 +43,14 @@ const registrationLimiter = rateLimit({
 const loginSchema = z.object({
   email: z.string().email().transform((value) => value.trim().toLowerCase()),
   password: z.string().min(1).max(200),
+  expectedRole: z.enum(['student', 'parent', 'teacher', 'admin']).optional(),
 });
 
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().email().transform((value) => value.trim().toLowerCase()),
   classId: z.string().trim().min(1),
-  password: z.string().min(6).max(200),
+  password: z.string().min(8).max(200),
 });
 
 const parentRegisterSchema = z.object({
@@ -71,10 +74,9 @@ const resetPasswordSchema = z.object({
   password: z.string().min(8).max(200),
 });
 
-// Password reset tokens are short-lived (1 hour). No email provider is
-// configured in this prototype, so the reset token is returned in the API
-// response so the user can complete the reset flow. In production this token
-// must be delivered by email and never returned in the response body.
+// Password reset tokens are short-lived (1 hour). Production delivery uses
+// the configured email provider; a development fallback returns the token
+// only outside production when email delivery is not configured.
 const PASSWORD_RESET_TTL_MINUTES = 60;
 
 const teacherRegisterSchema = z.object({
@@ -104,6 +106,8 @@ function presentUser(user: ReturnType<typeof toAuthUser>) {
     isDemo: user.isDemo,
     classId: user.classId,
     className: user.className,
+    schoolName: user.schoolName,
+    phone: user.phone,
     assignedClassIds: user.assignedClassIds,
     approvalStatus: user.approvalStatus?.toLowerCase() ?? null,
     specialtySubject: user.specialtySubject,
@@ -148,7 +152,7 @@ async function issueSessionCookies(req: Request, res: Response, userId: string) 
 
 router.post('/login', authLimiter, async (req, res, next) => {
   try {
-    const { email, password } = loginSchema.parse(req.body);
+    const { email, password, expectedRole } = loginSchema.parse(req.body);
 
     const user = await prisma.user.findUnique({
       where: { email },
@@ -166,6 +170,14 @@ router.post('/login', authLimiter, async (req, res, next) => {
         401,
         'INVALID_CREDENTIALS',
         'Invalid email address or password. Please check your details and try again.'
+      );
+    }
+
+    if (expectedRole && user.role.toLowerCase() !== expectedRole) {
+      throw new HttpError(
+        403,
+        'ROLE_MISMATCH',
+        'This account belongs to a different portal. Please use the correct login page.'
       );
     }
 
@@ -331,7 +343,7 @@ router.post('/parent-register', registrationLimiter, async (req, res, next) => {
   }
 });
 
-router.post('/change-password', requireAuth, async (req, res, next) => {
+router.post('/change-password', requireAuth, requireCsrf, async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
 
@@ -345,10 +357,20 @@ router.post('/change-password', requireAuth, async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
-    });
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash },
+      }),
+      prisma.session.updateMany({
+        where: {
+          userId: user.id,
+          revokedAt: null,
+          id: { not: req.authSessionId! },
+        },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
 
     res.status(200).json({ message: 'Password updated successfully.' });
   } catch (error) {
@@ -363,29 +385,54 @@ router.post('/forgot-password', authLimiter, async (req, res, next) => {
 
     const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, role: true },
+      select: { id: true, email: true, role: true, fullName: true, isActive: true },
     });
 
     // Respond generically whether or not the email exists to prevent
     // email enumeration. If the user exists, create a short-lived reset token.
     let resetToken: string | undefined;
-    if (user) {
+    if (user?.isActive) {
       resetToken = createOpaqueToken();
-      const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000);
-      await prisma.passwordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: hashToken(resetToken),
-          expiresAt,
-        },
-      });
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TTL_MINUTES * 60 * 1000);
+      await prisma.$transaction([
+        prisma.passwordResetToken.updateMany({
+          where: { userId: user.id, usedAt: null },
+          data: { usedAt: now },
+        }),
+        prisma.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashToken(resetToken),
+            expiresAt,
+          },
+        }),
+      ]);
+
+      if (isPasswordResetEmailConfigured()) {
+        const sent = await sendPasswordResetEmail({
+          to: user.email,
+          name: user.fullName,
+          token: resetToken,
+        });
+        if (!sent) {
+          logger.error({ userId: user.id }, 'Password reset email delivery failed');
+        }
+      } else if (env.isProduction) {
+        logger.error(
+          { userId: user.id },
+          'Password reset requested but RESEND_API_KEY, EMAIL_FROM, or FRONTEND_URL is not configured'
+        );
+      }
     }
+
+    const exposeDevelopmentToken =
+      !env.isProduction && !isPasswordResetEmailConfigured() && resetToken;
 
     res.status(200).json({
       message:
-        'If an account with this email address exists, a password reset token has been created. Use it on the reset password page to set a new password.',
-      // NOTE: Only safe because no email provider is configured. Remove in production.
-      resetToken,
+        'If an account with this email address exists, password reset instructions have been sent.',
+      ...(exposeDevelopmentToken ? { resetToken } : {}),
     });
   } catch (error) {
     next(error);
@@ -460,16 +507,26 @@ router.get('/me', requireAuth, async (req, res, next) => {
   }
 });
 
-router.patch('/profile', requireAuth, async (req, res, next) => {
+router.patch('/profile', requireAuth, requireCsrf, async (req, res, next) => {
   try {
-    const { name, email } = z.object({
-      name: z.string().trim().min(2).max(120).optional(),
-      email: z.string().email().transform((v) => v.trim().toLowerCase()).optional(),
-    }).parse(req.body);
+    const { name, email, classId, schoolName, phone } = z
+      .object({
+        name: z.string().trim().min(2).max(120).optional(),
+        email: z
+          .string()
+          .email()
+          .transform((v) => v.trim().toLowerCase())
+          .optional(),
+        classId: z.string().trim().min(1).optional(),
+        schoolName: z.string().trim().max(200).optional().nullable(),
+        phone: z.string().trim().max(40).optional().nullable(),
+      })
+      .parse(req.body);
 
+    const userId = req.authUser!.id;
     const user = await prisma.user.findUnique({
-      where: { id: req.authUser!.id },
-      select: { id: true, email: true },
+      where: { id: userId },
+      select: { id: true, email: true, role: true },
     });
 
     if (!user) {
@@ -483,30 +540,80 @@ router.patch('/profile', requireAuth, async (req, res, next) => {
       }
     }
 
-    const updated = await prisma.user.update({
-      where: { id: req.authUser!.id },
-      data: {
-        ...(name !== undefined ? { fullName: name } : {}),
-        ...(email !== undefined ? { email } : {}),
-      },
-      select: {
-        id: true, email: true, fullName: true, role: true, isActive: true, classId: true,
-      },
+    const updatesStudentProfile = classId !== undefined || schoolName !== undefined;
+    if (updatesStudentProfile && user.role !== UserRole.STUDENT) {
+      throw new HttpError(
+        403,
+        'PROFILE_FIELD_NOT_ALLOWED',
+        'Class and school details can only be updated on student accounts.'
+      );
+    }
+
+    if (classId !== undefined) {
+      const classRecord = await prisma.class.findUnique({
+        where: { id: classId },
+        select: { id: true },
+      });
+      if (!classRecord) {
+        throw new HttpError(400, 'INVALID_CLASS', 'Please select a valid primary class.');
+      }
+    }
+
+    const userUpdate: Prisma.UserUpdateInput = {
+      ...(name !== undefined ? { fullName: name } : {}),
+      ...(email !== undefined && email !== user.email
+        ? { email, emailVerifiedAt: null }
+        : {}),
+      ...(phone !== undefined ? { phone: phone || null } : {}),
+    };
+
+    const updated = await prisma.$transaction(async (tx) => {
+      if (Object.keys(userUpdate).length > 0) {
+        await tx.user.update({ where: { id: userId }, data: userUpdate });
+      }
+
+      if (updatesStudentProfile) {
+        await tx.studentProfile.upsert({
+          where: { userId },
+          update: {
+            ...(classId !== undefined ? { classId } : {}),
+            ...(schoolName !== undefined ? { schoolName: schoolName || null } : {}),
+          },
+          create: {
+            userId,
+            classId: classId ?? null,
+            schoolName: schoolName || null,
+          },
+        });
+      }
+
+      return tx.user.findUnique({
+        where: { id: userId },
+        include: {
+          studentProfile: { include: { class: true } },
+          teacherProfile: true,
+          teacherAssignments: true,
+          teacherApplication: true,
+          parentLinks: true,
+        },
+      });
     });
 
-    res.status(200).json({ user: updated });
+    if (!updated) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'User not found.');
+    }
+
+    res.status(200).json({ user: presentUser(toAuthUser(updated)) });
   } catch (error) {
     next(error);
   }
 });
 
-router.post('/logout', async (req, res, next) => {
+router.post('/logout', requireAuth, requireCsrf, async (req, res, next) => {
   try {
-    const rawToken = req.cookies?.[env.SESSION_COOKIE_NAME];
-
-    if (rawToken && typeof rawToken === 'string') {
+    if (req.authSessionId) {
       await prisma.session.updateMany({
-        where: { tokenHash: hashToken(rawToken), revokedAt: null },
+        where: { id: req.authSessionId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
     }

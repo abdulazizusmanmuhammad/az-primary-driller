@@ -2,11 +2,11 @@ import { CheckCircle2, Mail, ShieldCheck, UserCheck } from 'lucide-react';
 import Alert from '../ui/Alert';
 import Badge from '../ui/Badge';
 import Card from '../ui/Card';
-import { ROLE_LABELS } from '../../data/demoUsers';
+import { ROLE_LABELS } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 
 /**
- * Shared profile & phase-readiness summary used by Phase 3 role entry workspaces.
+ * Shared account summary used by role entry workspaces.
  */
 export default function RoleAccountCard({
   badgeVariant = 'primary',
@@ -42,7 +42,7 @@ export default function RoleAccountCard({
             }}
           >
             <UserCheck size={15} aria-hidden="true" />
-            {currentUser?.isDemo ? 'Pre-Seeded Demo User' : 'Registered Local User'}
+            Registered Account
           </span>
         </div>
 
@@ -79,7 +79,7 @@ export default function RoleAccountCard({
       {extraContent}
 
       <Card>
-        <h2 style={{ fontSize: 'var(--text-lg)' }}>Capabilities Planned for This Portal</h2>
+        <h2 style={{ fontSize: 'var(--text-lg)' }}>Portal Capabilities</h2>
         <div
           style={{
             display: 'grid',
@@ -110,9 +110,11 @@ export default function RoleAccountCard({
         </div>
       </Card>
 
-      <Alert variant="info" title="Phase 3 Role Navigation Verified">
-        {nextPhaseNote}
-      </Alert>
+      {nextPhaseNote && (
+        <Alert variant="info" title="Account Access">
+          {nextPhaseNote}
+        </Alert>
+      )}
     </div>
   );
 }

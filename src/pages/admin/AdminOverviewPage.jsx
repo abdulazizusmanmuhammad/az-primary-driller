@@ -1,67 +1,113 @@
-import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
 } from 'recharts';
-import { ClipboardList, Users, Shield, BookOpen, Activity, Clock } from 'lucide-react';
+import {
+  Activity,
+  BookOpen,
+  ClipboardList,
+  Clock,
+  RefreshCw,
+  Shield,
+  Users,
+} from 'lucide-react';
+import { api } from '../../api/client';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import SectionHeading from '../../components/ui/SectionHeading';
-import { ROLE_LABELS, TEACHER_APPLICATION_STATUS, USER_ROLES } from '../../data/demoUsers';
-import { SUBJECT_CATALOG } from '../../data/curriculumPreview';
-import { useAuth } from '../../hooks/useAuth';
-import { useQuestions } from '../../hooks/useQuestions';
-import { useExaminations } from '../../hooks/useExaminations';
+import StateDisplay from '../../components/ui/StateDisplay';
+import { ROLE_LABELS, USER_ROLES } from '../../data/roles';
 import { ROUTES } from '../../utils/routes';
 import '../public/PublicPages.css';
 
 const COLORS = ['#2563EB', '#10B981', '#FACC15', '#8B5CF6', '#0EA5E9', '#EC4899'];
 
 export default function AdminOverviewPage() {
-  const { users, teacherApplications, refreshFromStorage } = useAuth();
-  const { questions } = useQuestions();
-  const { examinations } = useExaminations();
+  const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useQuery({
+    queryKey: ['admin-overview'],
+    queryFn: () => api.get('/api/admin/overview'),
+    refetchInterval: 60000,
+    staleTime: 15000,
+  });
 
-  useEffect(() => {
-    refreshFromStorage();
-    const interval = window.setInterval(() => refreshFromStorage(), 15000);
-    function handleFocus() {
-      refreshFromStorage();
-    }
-    window.addEventListener('focus', handleFocus);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', handleFocus);
-    };
-  }, [refreshFromStorage]);
+  if (isLoading) {
+    return <StateDisplay type="loading" title="Loading overview" message="Fetching platform metrics…" />;
+  }
 
-  const roleCounts = [USER_ROLES.STUDENT, USER_ROLES.PARENT, USER_ROLES.TEACHER, USER_ROLES.ADMIN].map(
-    (role) => ({ role, label: ROLE_LABELS[role], count: users.filter((u) => u.role === role).length })
-  );
+  if (isError || !data) {
+    return (
+      <StateDisplay
+        type="error"
+        title="Could not load overview"
+        message={error?.message || 'Please try again.'}
+        actionLabel="Retry"
+        onAction={() => refetch()}
+      />
+    );
+  }
 
-  const pendingCount = teacherApplications.filter(
-    (a) => a.status === TEACHER_APPLICATION_STATUS.PENDING
-  ).length;
-  const publishedQuestionCount = questions.filter((q) => q.isPublished).length;
-  const publishedExamCount = examinations.filter((e) => e.isPublished).length;
-
-  const subjectCounts = SUBJECT_CATALOG.map((subj) => ({
-    name: subj.name,
-    value: questions.filter((q) => q.subjectId === subj.id && q.isPublished).length,
+  const stats = data.stats || {};
+  const roleCounts = (data.roleDistribution || []).map((entry) => ({
+    role: entry.role,
+    label: ROLE_LABELS[entry.role] || entry.role,
+    count: entry.count,
   }));
+  const pendingCount = stats.pendingTeachers || 0;
+  const subjectCounts = data.subjectQuestionCounts || [];
+  const rolePieData = roleCounts
+    .filter((entry) => entry.count > 0)
+    .map((entry) => ({ name: entry.label, value: entry.count }));
 
-  const rolePieData = roleCounts.map((r) => ({ name: r.label, value: r.count }));
+  const metrics = [
+    { label: 'Total Students', value: stats.students || 0, icon: Users, color: '#2563EB' },
+    { label: 'Total Parents', value: stats.parents || 0, icon: Users, color: '#10B981' },
+    { label: 'Total Teachers', value: stats.teachers || 0, icon: Users, color: '#0EA5E9' },
+    { label: 'Total Administrators', value: stats.admins || 0, icon: Shield, color: '#8B5CF6' },
+    { label: 'Pending Applications', value: pendingCount, icon: Clock, color: '#F59E0B' },
+    { label: 'Published Questions', value: stats.publishedQuestions || 0, icon: BookOpen, color: '#10B981' },
+    { label: 'Published Exams', value: stats.publishedExaminations || 0, icon: ClipboardList, color: '#2563EB' },
+    { label: 'Total Subjects', value: stats.subjects || 0, icon: BookOpen, color: '#EC4899' },
+  ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-6)' }}>
-      <div>
-        <Badge variant="neutral">Administrator Console</Badge>
-        <h1 style={{ marginTop: 'var(--space-3)' }}>Platform Overview</h1>
-        <p className="text-secondary" style={{ maxWidth: '64ch' }}>
-          Monitor users, teacher applications, question bank, examinations, and platform activity.
-        </p>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 'var(--space-3)',
+        }}
+      >
+        <div>
+          <Badge variant="neutral">Administrator Console</Badge>
+          <h1 style={{ marginTop: 'var(--space-3)' }}>Platform Overview</h1>
+          <p className="text-secondary" style={{ maxWidth: '64ch' }}>
+            Monitor users, teacher applications, question bank, examinations, and platform activity.
+          </p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          {dataUpdatedAt > 0 && (
+            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
+              Last updated {new Date(dataUpdatedAt).toLocaleTimeString('en-GB')}
+            </span>
+          )}
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw size={15} aria-hidden="true" />
+            {isFetching ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        </div>
       </div>
 
       {pendingCount > 0 && (
@@ -80,16 +126,7 @@ export default function AdminOverviewPage() {
           Key Metrics
         </h2>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 'var(--space-4)' }}>
-          {[
-            { label: 'Total Students', value: roleCounts.find((r) => r.role === USER_ROLES.STUDENT)?.count, icon: Users, color: '#2563EB' },
-            { label: 'Total Parents', value: roleCounts.find((r) => r.role === USER_ROLES.PARENT)?.count, icon: Users, color: '#10B981' },
-            { label: 'Total Teachers', value: roleCounts.find((r) => r.role === USER_ROLES.TEACHER)?.count, icon: Users, color: '#0EA5E9' },
-            { label: 'Total Administrators', value: roleCounts.find((r) => r.role === USER_ROLES.ADMIN)?.count, icon: Shield, color: '#8B5CF6' },
-            { label: 'Pending Applications', value: pendingCount, icon: Clock, color: '#F59E0B' },
-            { label: 'Published Questions', value: publishedQuestionCount, icon: BookOpen, color: '#10B981' },
-            { label: 'Published Exams', value: publishedExamCount, icon: ClipboardList, color: '#2563EB' },
-            { label: 'Total Subjects', value: SUBJECT_CATALOG.length, icon: BookOpen, color: '#EC4899' },
-          ].map((metric) => (
+          {metrics.map((metric) => (
             <Card key={metric.label} variant="elevated" style={{ padding: 'var(--space-5)' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div>
@@ -115,40 +152,56 @@ export default function AdminOverviewPage() {
             <div style={{ fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 'var(--space-4)' }}>
               Published Questions by Subject
             </div>
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={subjectCounts}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip />
-                <Bar dataKey="value" fill="#2563EB" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {subjectCounts.length === 0 ? (
+              <StateDisplay
+                type="empty"
+                title="No subjects yet"
+                message="Create subjects and questions to populate this chart."
+              />
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart data={subjectCounts}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="name" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Bar dataKey="value" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </Card>
 
           <Card variant="elevated" style={{ minHeight: 300 }}>
             <div style={{ fontSize: 'var(--text-sm)', fontWeight: 700, color: 'var(--color-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 'var(--space-4)' }}>
               User Distribution by Role
             </div>
-            <ResponsiveContainer width="100%" height={280}>
-              <PieChart>
-                <Pie
-                  data={rolePieData.filter((d) => d.value > 0)}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={90}
-                  fill="#8884d8"
-                  labelLine={false}
-                >
-                  {rolePieData.filter((d) => d.value > 0).map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            {rolePieData.length === 0 ? (
+              <StateDisplay
+                type="empty"
+                title="No users yet"
+                message="Registered users will populate this chart."
+              />
+            ) : (
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={rolePieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={90}
+                    fill="#8884d8"
+                    labelLine={false}
+                  >
+                    {rolePieData.map((entry, index) => (
+                      <Cell key={`cell-${entry.name}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </Card>
         </div>
       </section>
@@ -176,7 +229,7 @@ export default function AdminOverviewPage() {
           </Button>
           <Button to={ROUTES.ADMIN_REPORTS} variant="outline" size="sm" fullWidth>
             <Activity size={16} aria-hidden="true" />
-            Reports & Analytics
+            Reports &amp; Analytics
           </Button>
         </div>
       </section>

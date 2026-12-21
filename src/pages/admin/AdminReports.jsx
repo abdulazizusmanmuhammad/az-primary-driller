@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
   BarChart,
@@ -23,17 +23,12 @@ import {
   TrendingUp,
   Users,
 } from 'lucide-react';
+import { api } from '../../api/client';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import SectionHeading from '../../components/ui/SectionHeading';
 import StateDisplay from '../../components/ui/StateDisplay';
-import { SUBJECT_CATALOG } from '../../data/curriculumPreview';
-import { TEACHER_APPLICATION_STATUS, USER_ROLES } from '../../data/demoUsers';
-import { useAuth } from '../../hooks/useAuth';
-import { useExaminations } from '../../hooks/useExaminations';
-import { useQuestions } from '../../hooks/useQuestions';
-import { readStorage, STORAGE_KEYS } from '../../utils/storage';
 import { ATTEMPT_MODE_LABELS, formatDateTime } from '../../utils/quiz';
 import { ROUTES } from '../../utils/routes';
 import '../public/PublicPages.css';
@@ -42,91 +37,54 @@ const MODE_COLORS = {
   practice: '#2563EB',
   challenge: '#10B981',
   exam: '#8B5CF6',
+  topic_mock: '#F59E0B',
 };
 
-const PIE_COLORS = ['#2563EB', '#10B981', '#8B5CF6', '#FACC15'];
-
-function loadAllAttempts() {
-  const all = readStorage(STORAGE_KEYS.STUDENT_ATTEMPTS, {}) || {};
-  const list = [];
-  Object.entries(all).forEach(([studentId, studentAttempts]) => {
-    if (!Array.isArray(studentAttempts)) return;
-    studentAttempts.forEach((attempt) => {
-      list.push({ ...attempt, studentId: attempt.studentId || studentId });
-    });
-  });
-  return list;
-}
+const PIE_COLORS = ['#2563EB', '#10B981', '#8B5CF6', '#FACC15', '#F59E0B'];
 
 export default function AdminReports() {
-  const { users, teacherApplications } = useAuth();
-  const { questions } = useQuestions();
-  const { examinations } = useExaminations();
-  const [attempts, setAttempts] = useState(loadAllAttempts);
-
-  const userById = users.reduce((map, user) => {
-    map[user.id] = user;
-    return map;
-  }, {});
-
-  const studentCount = users.filter((user) => user.role === USER_ROLES.STUDENT).length;
-  const totalAttempts = attempts.length;
-  const averageScore = totalAttempts
-    ? Math.round(
-        attempts.reduce((sum, attempt) => sum + (attempt.scorePercent || 0), 0) / totalAttempts
-      )
-    : 0;
-  const passCount = attempts.filter((attempt) =>
-    attempt.mode === 'exam' ? attempt.passed : (attempt.scorePercent || 0) >= 50
-  ).length;
-  const passRate = totalAttempts ? Math.round((passCount / totalAttempts) * 100) : 0;
-  const publishedQuestionCount = questions.filter((question) => question.isPublished).length;
-  const publishedExamCount = examinations.filter((exam) => exam.isPublished).length;
-  const pendingApplications = teacherApplications.filter(
-    (application) => application.status === TEACHER_APPLICATION_STATUS.PENDING
-  ).length;
-
-  const subjectData = SUBJECT_CATALOG.map((subject) => {
-    const subjectAttempts = attempts.filter((attempt) => attempt.subjectId === subject.id);
-    const average = subjectAttempts.length
-      ? Math.round(
-          subjectAttempts.reduce((sum, attempt) => sum + (attempt.scorePercent || 0), 0) /
-            subjectAttempts.length
-        )
-      : 0;
-    return {
-      name: subject.name,
-      averageScore: average,
-      attempts: subjectAttempts.length,
-    };
+  const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useQuery({
+    queryKey: ['admin-reports'],
+    queryFn: () => api.get('/api/admin/reports'),
+    refetchInterval: 60000,
+    staleTime: 15000,
   });
 
-  const modeData = ['practice', 'challenge', 'exam']
-    .map((mode) => ({
-      mode,
-      name: ATTEMPT_MODE_LABELS[mode],
-      value: attempts.filter((attempt) => attempt.mode === mode).length,
-    }))
-    .filter((entry) => entry.value > 0);
+  if (isLoading) {
+    return <StateDisplay type="loading" title="Loading reports" message="Aggregating platform analytics…" />;
+  }
 
-  const recentAttempts = [...attempts]
-    .sort((a, b) => new Date(b.completedAt || 0) - new Date(a.completedAt || 0))
-    .slice(0, 12);
+  if (isError || !data) {
+    return (
+      <StateDisplay
+        type="error"
+        title="Could not load reports"
+        message={error?.message || 'Please try again.'}
+        actionLabel="Retry"
+        onAction={() => refetch()}
+      />
+    );
+  }
+
+  const reportMetrics = data.metrics || {};
+  const totalAttempts = reportMetrics.totalAttempts || 0;
+  const subjectData = data.subjectPerformance || [];
+  const modeData = (data.modeDistribution || []).map((entry) => ({
+    ...entry,
+    name: ATTEMPT_MODE_LABELS[entry.mode] || entry.mode,
+    value: entry.count,
+  }));
+  const recentAttempts = data.recentAttempts || [];
 
   const metrics = [
-    { label: 'Students', value: studentCount, icon: Users, color: '#2563EB' },
+    { label: 'Students', value: reportMetrics.students || 0, icon: Users, color: '#2563EB' },
     { label: 'Learning Attempts', value: totalAttempts, icon: Activity, color: '#10B981' },
-    { label: 'Average Score', value: `${averageScore}%`, icon: TrendingUp, color: '#F59E0B' },
-    { label: 'Pass Rate', value: `${passRate}%`, icon: Target, color: '#8B5CF6' },
-    { label: 'Published Questions', value: publishedQuestionCount, icon: BookOpen, color: '#0EA5E9' },
-    { label: 'Published Exams', value: publishedExamCount, icon: ClipboardList, color: '#EC4899' },
-    { label: 'Pending Applications', value: pendingApplications, icon: Clock, color: '#D97706' },
-    {
-      label: 'Active Teachers',
-      value: users.filter((user) => user.role === USER_ROLES.TEACHER).length,
-      icon: ShieldCheck,
-      color: '#059669',
-    },
+    { label: 'Average Score', value: `${reportMetrics.averageScore || 0}%`, icon: TrendingUp, color: '#F59E0B' },
+    { label: 'Pass Rate', value: `${reportMetrics.passRate || 0}%`, icon: Target, color: '#8B5CF6' },
+    { label: 'Published Questions', value: reportMetrics.publishedQuestions || 0, icon: BookOpen, color: '#0EA5E9' },
+    { label: 'Published Exams', value: reportMetrics.publishedExaminations || 0, icon: ClipboardList, color: '#EC4899' },
+    { label: 'Pending Applications', value: reportMetrics.pendingApplications || 0, icon: Clock, color: '#D97706' },
+    { label: 'Active Teachers', value: reportMetrics.teachers || 0, icon: ShieldCheck, color: '#059669' },
   ];
 
   return (
@@ -148,17 +106,24 @@ export default function AdminReports() {
             examinations.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setAttempts(loadAllAttempts())}>
-          <RefreshCw size={15} aria-hidden="true" />
-          Refresh Data
-        </Button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+          {dataUpdatedAt > 0 && (
+            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
+              Last updated {new Date(dataUpdatedAt).toLocaleTimeString('en-GB')}
+            </span>
+          )}
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw size={15} aria-hidden="true" />
+            {isFetching ? 'Refreshing…' : 'Refresh Data'}
+          </Button>
+        </div>
       </div>
 
       <section aria-labelledby="reports-metrics-heading">
         <SectionHeading
           id="reports-metrics-heading"
           title="Key Metrics"
-          subtitle="Live snapshot from this device's learning records."
+          subtitle="Live snapshot from completed server-side learning records."
         />
         <div
           style={{
@@ -245,7 +210,7 @@ export default function AdminReports() {
             Attempts by Mode
           </h2>
           <p className="text-secondary" style={{ fontSize: 'var(--text-sm)', marginBottom: 'var(--space-3)' }}>
-            Distribution of practice, challenge, and examination attempts.
+            Distribution of practice, challenge, examination, and topic-mock attempts.
           </p>
           {modeData.length === 0 ? (
             <StateDisplay
@@ -327,12 +292,11 @@ export default function AdminReports() {
               </thead>
               <tbody>
                 {recentAttempts.map((attempt) => {
-                  const student = userById[attempt.studentId];
                   const isExam = attempt.mode === 'exam';
                   return (
                     <tr key={attempt.id} style={{ borderTop: '1px solid var(--color-border)' }}>
                       <td style={{ padding: 'var(--space-2)', fontWeight: 600 }}>
-                        {student?.name || attempt.studentId || 'Unknown student'}
+                        {attempt.studentName || 'Unknown student'}
                       </td>
                       <td style={{ padding: 'var(--space-2)' }}>
                         <Badge variant="neutral">
@@ -340,11 +304,10 @@ export default function AdminReports() {
                         </Badge>
                       </td>
                       <td style={{ padding: 'var(--space-2)' }}>
-                        {attempt.subjectName || attempt.subjectId || '—'}
+                        {attempt.subjectName || '—'}
                       </td>
                       <td style={{ padding: 'var(--space-2)' }}>
-                        {attempt.correctCount ?? 0} / {attempt.totalQuestions ?? 0} (
-                        {attempt.scorePercent ?? 0}%)
+                        {attempt.scoredMarks} / {attempt.totalMarks} ({attempt.scorePercent ?? 0}%)
                       </td>
                       <td style={{ padding: 'var(--space-2)' }}>
                         {isExam ? (
@@ -352,8 +315,8 @@ export default function AdminReports() {
                             {attempt.passed ? 'Passed' : 'Not Passed'}
                           </Badge>
                         ) : (
-                          <Badge variant={(attempt.scorePercent || 0) >= 50 ? 'secondary' : 'warning'}>
-                            {(attempt.scorePercent || 0) >= 50 ? 'Good' : 'Needs Practice'}
+                          <Badge variant={attempt.passed ? 'secondary' : 'warning'}>
+                            {attempt.passed ? 'Good' : 'Needs Practice'}
                           </Badge>
                         )}
                       </td>
@@ -371,10 +334,10 @@ export default function AdminReports() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
           <BarChart3 size={22} color="var(--color-primary)" aria-hidden="true" />
           <div>
-            <strong>Prototype analytics.</strong>{' '}
+            <strong>Server-side analytics.</strong>{' '}
             <span className="text-secondary">
-              These reports are computed from this browser&apos;s local learning records. Production
-              reporting will aggregate from the server-side database.
+              These reports aggregate completed attempts from the database
+              {data.attemptsAnalyzed ? ` (${data.attemptsAnalyzed} analyzed)` : ''}.
             </span>
           </div>
         </div>

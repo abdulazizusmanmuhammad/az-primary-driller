@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Home, LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
-import RoleSwitcherBar from '../components/auth/RoleSwitcherBar';
 import NotificationBell from '../components/notifications/NotificationBell';
-import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
-import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/demoUsers';
+import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/roles';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../utils/routes';
 import logoUrl from '/icons/favicon.svg';
@@ -17,7 +15,6 @@ export default function DashboardLayout({ portalTitle, navItems }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [openForPath, setOpenForPath] = useState(null);
-  const [resetNotice, setResetNotice] = useState('');
 
   const mobileOpen = openForPath === pathname;
   const homeRoute = ROLE_HOME_ROUTES[currentUser?.role] || ROUTES.HOME;
@@ -120,18 +117,6 @@ export default function DashboardLayout({ portalTitle, navItems }) {
         </header>
 
         <main id="dash-main" className="dash-main">
-          <RoleSwitcherBar
-            onResetComplete={() =>
-              setResetNotice('Demo accounts and browser storage have been restored to defaults.')
-            }
-          />
-          {resetNotice && (
-            <div style={{ marginBottom: 'var(--space-4)' }}>
-              <Alert variant="success" title="Demo Data Reset">
-                {resetNotice}
-              </Alert>
-            </div>
-          )}
           <Outlet />
         </main>
       </div>

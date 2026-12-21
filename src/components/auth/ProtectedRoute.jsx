@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Clock, ShieldAlert, XCircle } from 'lucide-react';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
-import { ROLE_HOME_ROUTES, ROLE_LABELS, ROLE_LOGIN_ROUTES, TEACHER_APPLICATION_STATUS, USER_ROLES } from '../../data/demoUsers';
+import { ROLE_HOME_ROUTES, ROLE_LABELS, ROLE_LOGIN_ROUTES, TEACHER_APPLICATION_STATUS, USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 

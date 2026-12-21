@@ -15,7 +15,7 @@ const classSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).default(0),
 });
 
-router.use(requireAuth, requireRole('ADMIN'));
+router.use(requireAuth);
 
 // GET /api/classes — List all classes
 router.get('/', async (_req, res, next) => {
@@ -38,7 +38,9 @@ router.get('/:id', async (req, res, next) => {
     const classRecord = await prisma.class.findUnique({
       where: { id: String(req.params.id) },
       include: {
-        studentProfiles: { include: { user: true } },
+        studentProfiles: {
+          select: { id: true, classId: true, schoolName: true, user: { select: { id: true, fullName: true } } },
+        },
         topics: { include: { subject: true }, orderBy: { sortOrder: 'asc' } },
         examinations: true,
         assignments: true,
@@ -55,7 +57,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/classes — Create a class
-router.post('/', requireCsrf, async (req, res, next) => {
+router.post('/', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const body = classSchema.parse(req.body);
     const existing = await prisma.class.findFirst({ where: { name: body.name } });
@@ -87,7 +89,7 @@ router.post('/', requireCsrf, async (req, res, next) => {
 });
 
 // PATCH /api/classes/:id — Update a class
-router.patch('/:id', requireCsrf, async (req, res, next) => {
+router.patch('/:id', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const body = classSchema.partial().parse(req.body);
     const classRecord = await prisma.class.findUnique({ where: { id: String(req.params.id) } });
@@ -119,7 +121,7 @@ router.patch('/:id', requireCsrf, async (req, res, next) => {
 });
 
 // DELETE /api/classes/:id — Delete a class
-router.delete('/:id', requireCsrf, async (req, res, next) => {
+router.delete('/:id', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const classRecord = await prisma.class.findUnique({
       where: { id: String(req.params.id) },

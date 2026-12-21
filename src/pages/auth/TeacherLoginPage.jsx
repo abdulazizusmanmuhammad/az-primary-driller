@@ -5,7 +5,7 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { TEACHER_APPLICATION_STATUS, USER_ROLES } from '../../data/demoUsers';
+import { TEACHER_APPLICATION_STATUS, USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 import '../public/AuthPages.css';
@@ -28,7 +28,7 @@ function validate(values) {
 
 export default function TeacherLoginPage() {
   const navigate = useNavigate();
-  const { currentUser, login, loginAsDemoRole } = useAuth();
+  const { currentUser, login } = useAuth();
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -55,7 +55,7 @@ export default function TeacherLoginPage() {
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = await login(form);
+    const result = await login({ ...form, expectedRole: USER_ROLES.TEACHER });
     if (!result.ok) { setAuthError(result.error); return; }
 
     if (result.role !== USER_ROLES.TEACHER) {
@@ -67,10 +67,6 @@ export default function TeacherLoginPage() {
     navigate(ROUTES.TEACHER_DASHBOARD, { replace: true });
   }
 
-  async function handleDemoLogin() {
-    const result = await loginAsDemoRole(USER_ROLES.TEACHER);
-    if (result.ok) navigate(ROUTES.TEACHER_DASHBOARD, { replace: true });
-  }
 
   return (
     <section className="role-login-page role-login-page--teacher" aria-labelledby="teacher-login-heading">
@@ -113,7 +109,7 @@ export default function TeacherLoginPage() {
               <input
                 id="tl-email" name="email" type="email" autoComplete="email"
                 className={`form-input ${errors.email ? 'form-input--error' : ''}`.trim()}
-                placeholder="e.g., teacher@azprimary.demo"
+                placeholder="e.g., teacher@example.com"
                 value={form.email} onChange={handleChange}
                 aria-invalid={Boolean(errors.email)}
               />
@@ -152,14 +148,6 @@ export default function TeacherLoginPage() {
             <Link to={ROUTES.TEACHER_REGISTER} style={{ fontWeight: 700 }}>Apply to become a teacher →</Link>
           </div>
 
-          <div className="role-login-demo">
-            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-              Demo access (approved teacher):
-            </span>
-            <Button variant="outline" size="sm" onClick={handleDemoLogin}>
-              Try Teacher Demo
-            </Button>
-          </div>
         </Card>
 
         <p className="role-login-other-portals">

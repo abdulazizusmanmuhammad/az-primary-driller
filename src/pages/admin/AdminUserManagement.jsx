@@ -1,5 +1,7 @@
-import { useState } from 'react';
-import { Save, Search, X } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Save, Search, UserCheck, UserX, X } from 'lucide-react';
+import { api } from '../../api/client';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
@@ -9,7 +11,7 @@ import {
   ROLE_LABELS,
   TEACHER_APPLICATION_STATUS,
   USER_ROLES,
-} from '../../data/demoUsers';
+} from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import '../public/PublicPages.css';
 
@@ -18,6 +20,12 @@ const ROLE_VARIANT = {
   [USER_ROLES.TEACHER]: 'primary',
   [USER_ROLES.STUDENT]: 'accent',
   [USER_ROLES.PARENT]: 'secondary',
+};
+
+const STATUS_LABELS = {
+  [TEACHER_APPLICATION_STATUS.PENDING]: 'Pending approval',
+  [TEACHER_APPLICATION_STATUS.APPROVED]: 'Approved',
+  [TEACHER_APPLICATION_STATUS.REJECTED]: 'Rejected',
 };
 
 const ROLE_FILTERS = [
@@ -29,56 +37,141 @@ const ROLE_FILTERS = [
 ];
 
 export default function AdminUserManagement() {
-  const { users, updateUserById } = useAuth();
+  const { currentUser, updateCurrentUserProfile } = useAuth();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search.trim());
   const [roleFilter, setRoleFilter] = useState('all');
   const [editedUser, setEditedUser] = useState(null);
   const [editForm, setEditForm] = useState({ name: '', email: '' });
-  const [editError, setEditError] = useState('');
-  const [editSuccess, setEditSuccess] = useState('');
+  const [feedback, setFeedback] = useState(null);
+  const [updatingUserId, setUpdatingUserId] = useState('');
 
-  const normalizedQuery = search.trim().toLowerCase();
-  const visible = users.filter((user) => {
-    const matchesSearch =
-      !normalizedQuery ||
-      user.name.toLowerCase().includes(normalizedQuery) ||
-      user.email.toLowerCase().includes(normalizedQuery);
-    const matchesRole = roleFilter === 'all' || user.role === roleFilter;
-    return matchesSearch && matchesRole;
+  const queryParams = new URLSearchParams();
+  if (deferredSearch) queryParams.set('search', deferredSearch);
+  if (roleFilter !== 'all') queryParams.set('role', roleFilter);
+  const queryString = queryParams.toString();
+
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+    queryKey: ['admin-users', { search: deferredSearch, role: roleFilter }],
+    queryFn: () => api.get(`/api/admin/users${queryString ? `?${queryString}` : ''}`),
+    staleTime: 15000,
+  });
+
+  const users = data?.users ?? [];
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      if (!editedUser) throw new Error('No user selected.');
+      if (editedUser.id === currentUser?.id) {
+        const result = await updateCurrentUserProfile({
+          name: editForm.name,
+          email: editForm.email,
+        });
+        if (!result.ok) throw new Error(result.error || 'Could not save your profile.');
+        return { user: result.user };
+      }
+
+      return api.patch(`/api/admin/users/${editedUser.id}`, {
+        name: editForm.name.trim(),
+        email: editForm.email.trim().toLowerCase(),
+      });
+    },
+    onSuccess: (result) => {
+      const updatedUser = result?.user;
+      setFeedback({
+        type: 'success',
+        message: updatedUser
+          ? `Saved changes for ${updatedUser.name}.`
+          : 'Changes saved.',
+      });
+      if (updatedUser) {
+        setEditedUser(updatedUser);
+        setEditForm({ name: updatedUser.name, email: updatedUser.email });
+      }
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (mutationError) => {
+      setFeedback({
+        type: 'error',
+        message: mutationError?.message || 'Could not save changes.',
+      });
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ userId, isActive }) =>
+      api.patch(`/api/admin/users/${userId}`, { isActive }),
+    onMutate: ({ userId }) => {
+      setUpdatingUserId(userId);
+      setFeedback(null);
+    },
+    onSuccess: (result) => {
+      const updatedUser = result?.user;
+      setFeedback({
+        type: 'success',
+        message: updatedUser
+          ? `${updatedUser.name} is now ${updatedUser.isActive ? 'active' : 'inactive'}.`
+          : 'User status updated.',
+      });
+      if (editedUser?.id === updatedUser?.id) {
+        setEditedUser(updatedUser);
+      }
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (mutationError) => {
+      setFeedback({
+        type: 'error',
+        message: mutationError?.message || 'Could not update this account.',
+      });
+    },
+    onSettled: () => {
+      setUpdatingUserId('');
+    },
   });
 
   function openEdit(user) {
     setEditedUser(user);
     setEditForm({ name: user.name, email: user.email });
-    setEditError('');
-    setEditSuccess('');
+    setFeedback(null);
   }
 
   function closeEdit() {
     setEditedUser(null);
     setEditForm({ name: '', email: '' });
-    setEditError('');
-    setEditSuccess('');
   }
 
   function handleSave(event) {
     event.preventDefault();
     if (!editedUser) return;
-    setEditError('');
-    setEditSuccess('');
+    setFeedback(null);
 
-    const result = updateUserById({
-      userId: editedUser.id,
-      updates: editForm,
-    });
-
-    if (!result.ok) {
-      setEditError(result.error || 'Could not save changes.');
+    if (editForm.name.trim().length < 2) {
+      setFeedback({ type: 'error', message: 'Full name must be at least 2 characters.' });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editForm.email.trim())) {
+      setFeedback({ type: 'error', message: 'Please enter a valid email address.' });
       return;
     }
 
-    setEditedUser(result.user);
-    setEditSuccess(`Saved changes for ${result.user.name}.`);
+    saveMutation.mutate();
+  }
+
+  function handleToggleActive(user) {
+    if (user.isActive && user.id === currentUser?.id) {
+      setFeedback({ type: 'error', message: 'You cannot disable your own administrator account.' });
+      return;
+    }
+    if (
+      user.isActive &&
+      !window.confirm(
+        `Deactivate ${user.name}? They will be signed out and will not be able to sign in until reactivated.`
+      )
+    ) {
+      return;
+    }
+    statusMutation.mutate({ userId: user.id, isActive: !user.isActive });
   }
 
   return (
@@ -130,21 +223,50 @@ export default function AdminUserManagement() {
             </button>
           ))}
         </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+          {isFetching ? 'Refreshing…' : 'Refresh'}
+        </Button>
       </div>
 
-      {editSuccess && <Alert variant="success" title="Changes Saved">{editSuccess}</Alert>}
-      {editError && <Alert variant="error" title="Could Not Save">{editError}</Alert>}
+      {feedback && (
+        <Alert
+          variant={feedback.type === 'success' ? 'success' : 'error'}
+          title={feedback.type === 'success' ? 'Changes Saved' : 'Could Not Save'}
+        >
+          {feedback.message}
+        </Alert>
+      )}
 
-      {visible.length === 0 ? (
+      {data?.limited && (
+        <Alert variant="info" title="Showing the newest 500 users">
+          Narrow your search or role filter to find older accounts.
+        </Alert>
+      )}
+
+      {isLoading ? (
+        <StateDisplay type="loading" title="Loading users" message="Fetching registered accounts…" />
+      ) : isError ? (
+        <StateDisplay
+          type="error"
+          title="Could not load users"
+          message={error?.message || 'Please try again.'}
+          actionLabel="Retry"
+          onAction={() => refetch()}
+        />
+      ) : users.length === 0 ? (
         <StateDisplay
           type="empty"
           title="No users found"
           message="Try adjusting your search or role filter."
-          actionLabel="Show All Users"
-          onAction={() => {
-            setSearch('');
-            setRoleFilter('all');
-          }}
+          actionLabel={search || roleFilter !== 'all' ? 'Show All Users' : undefined}
+          onAction={
+            search || roleFilter !== 'all'
+              ? () => {
+                  setSearch('');
+                  setRoleFilter('all');
+                }
+              : undefined
+          }
         />
       ) : (
         <Card style={{ overflowX: 'auto' }}>
@@ -169,7 +291,7 @@ export default function AdminUserManagement() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((user) => (
+              {users.map((user) => (
                 <tr key={user.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
                   <td style={{ padding: 'var(--space-2) var(--space-3)', fontWeight: 600 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
@@ -202,28 +324,49 @@ export default function AdminUserManagement() {
                     </Badge>
                   </td>
                   <td style={{ padding: 'var(--space-2) var(--space-3)' }}>
-                    {user.role === USER_ROLES.TEACHER ? (
-                      <Badge
-                        variant={
-                          user.approvalStatus === TEACHER_APPLICATION_STATUS.APPROVED
-                            ? 'secondary'
-                            : user.approvalStatus === TEACHER_APPLICATION_STATUS.REJECTED
-                              ? 'neutral'
-                              : 'warning'
-                        }
-                      >
-                        {user.approvalStatus || 'pending'}
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 'var(--space-1)' }}>
+                      <Badge variant={user.isActive ? 'secondary' : 'neutral'}>
+                        {user.isActive ? 'Active' : 'Inactive'}
                       </Badge>
-                    ) : (
-                      <Badge variant="secondary">
-                        {user.isActive !== false ? 'Active' : 'Inactive'}
-                      </Badge>
-                    )}
+                      {user.role === USER_ROLES.TEACHER && (
+                        <Badge
+                          variant={
+                            user.approvalStatus === TEACHER_APPLICATION_STATUS.APPROVED
+                              ? 'secondary'
+                              : user.approvalStatus === TEACHER_APPLICATION_STATUS.REJECTED
+                                ? 'neutral'
+                                : 'warning'
+                          }
+                        >
+                          {STATUS_LABELS[user.approvalStatus] || 'Not submitted'}
+                        </Badge>
+                      )}
+                    </div>
                   </td>
                   <td style={{ padding: 'var(--space-2) var(--space-3)' }}>
-                    <Button size="sm" variant="outline" onClick={() => openEdit(user)}>
-                      Edit
-                    </Button>
+                    <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+                      <Button size="sm" variant="outline" onClick={() => openEdit(user)}>
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleToggleActive(user)}
+                        disabled={updatingUserId === user.id || (user.isActive && user.id === currentUser?.id)}
+                      >
+                        {updatingUserId === user.id ? (
+                          'Saving…'
+                        ) : user.isActive ? (
+                          <>
+                            <UserX size={14} aria-hidden="true" /> Deactivate
+                          </>
+                        ) : (
+                          <>
+                            <UserCheck size={14} aria-hidden="true" /> Reactivate
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -296,17 +439,17 @@ export default function AdminUserManagement() {
                       : 'warning'
                   }
                 >
-                  {editedUser.approvalStatus || 'pending'}
+                  {STATUS_LABELS[editedUser.approvalStatus] || 'Not submitted'}
                 </Badge>
               </div>
             )}
 
             <div style={{ display: 'flex', gap: 'var(--space-3)', marginTop: 'var(--space-2)', flexWrap: 'wrap' }}>
-              <Button type="submit" variant="primary" size="sm">
+              <Button type="submit" variant="primary" size="sm" disabled={saveMutation.isPending}>
                 <Save size={15} aria-hidden="true" />
-                Save Changes
+                {saveMutation.isPending ? 'Saving…' : 'Save Changes'}
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={closeEdit}>
+              <Button type="button" variant="outline" size="sm" onClick={closeEdit} disabled={saveMutation.isPending}>
                 Cancel
               </Button>
             </div>

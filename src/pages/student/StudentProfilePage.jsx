@@ -21,8 +21,9 @@ export default function StudentProfilePage() {
   const [dailyGoal, setDailyGoal] = useState(progress.dailyGoalTarget || 15);
   const [error, setError] = useState('');
   const [savedNotice, setSavedNotice] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (!name.trim() || name.trim().length < 2) {
       setError('Please enter a pupil name of at least 2 characters.');
@@ -30,19 +31,27 @@ export default function StudentProfilePage() {
       return;
     }
 
-    const res = updateCurrentUserProfile({
-      name,
-      classId,
-      schoolName,
-    });
-    if (!res.ok) {
-      setError(res.error || 'Could not update profile.');
-      return;
-    }
-
-    setDailyGoalTarget(dailyGoal);
+    setIsSaving(true);
     setError('');
-    setSavedNotice('Your pupil profile and daily goal have been saved in browser LocalStorage.');
+    setSavedNotice('');
+    try {
+      const res = await updateCurrentUserProfile({
+        name,
+        classId,
+        schoolName,
+      });
+      if (!res.ok) {
+        setError(res.error || 'Could not update profile.');
+        return;
+      }
+
+      await setDailyGoalTarget(dailyGoal);
+      setSavedNotice('Your pupil profile and daily goal have been saved.');
+    } catch (saveError) {
+      setError(saveError?.message || 'Could not update your daily goal. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -122,7 +131,7 @@ export default function StudentProfilePage() {
 
           <div className="form-field">
             <label className="form-label" htmlFor="student-school">
-              School Name (Optional Demo Label)
+              School Name (Optional)
             </label>
             <input
               id="student-school"
@@ -152,9 +161,9 @@ export default function StudentProfilePage() {
           </div>
 
           <div>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" disabled={isSaving}>
               <Save size={16} aria-hidden="true" />
-              Save Profile Changes
+              {isSaving ? 'Saving…' : 'Save Profile Changes'}
             </Button>
           </div>
         </form>

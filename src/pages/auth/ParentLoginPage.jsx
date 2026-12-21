@@ -5,7 +5,7 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { USER_ROLES } from '../../data/demoUsers';
+import { USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 import '../public/AuthPages.css';
@@ -55,7 +55,7 @@ export default function ParentLoginPage() {
 
     setIsSubmitting(true);
     try {
-      const result = await login(form);
+      const result = await login({ ...form, expectedRole: USER_ROLES.PARENT });
       if (!result.ok) { setAuthError(result.error); return; }
 
       if ((result.user?.role ?? result.role) !== USER_ROLES.PARENT) {

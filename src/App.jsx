@@ -20,7 +20,7 @@ import {
   Video,
 } from 'lucide-react';
 import ProtectedRoute from './components/auth/ProtectedRoute';
-import { USER_ROLES } from './data/demoUsers';
+import { USER_ROLES } from './data/roles';
 import DashboardLayout from './layouts/DashboardLayout';
 import PublicLayout from './layouts/PublicLayout';
 import StudentLayout from './layouts/StudentLayout';
@@ -47,7 +47,6 @@ import AdminExaminationManagement from './pages/admin/AdminExaminationManagement
 import AdminExaminationForm from './pages/admin/AdminExaminationForm';
 import AdminReports from './pages/admin/AdminReports';
 import AdminNotesPage from './pages/admin/AdminNotesPage';
-import TeacherApplicationsPage from './pages/admin/TeacherApplicationsPage';
 import CreateAdminPage from './pages/admin/CreateAdminPage';
 
 // Parent page
@@ -251,7 +250,10 @@ export default function App() {
           <Route path={ROUTES.ADMIN_EXAMINATION_DETAIL} element={<AdminExaminationForm />} />
           <Route path={ROUTES.ADMIN_NOTES} element={<AdminNotesPage />} />
           <Route path={ROUTES.ADMIN_REPORTS} element={<AdminReports />} />
-          <Route path={ROUTES.ADMIN_APPLICATIONS} element={<TeacherApplicationsPage />} />
+          <Route
+            path={ROUTES.ADMIN_APPLICATIONS}
+            element={<Navigate to={ROUTES.ADMIN_TEACHERS} replace />}
+          />
           <Route path="/admin/create-admin" element={<CreateAdminPage />} />
         </Route>
       </Route>

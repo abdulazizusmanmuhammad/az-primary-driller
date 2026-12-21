@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LogIn, LogOut, Menu, Sparkles, UserPlus, X } from 'lucide-react';
 import Button from '../components/ui/Button';
-import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/demoUsers';
+import { ROLE_HOME_ROUTES, ROLE_LABELS } from '../data/roles';
 import { useAuth } from '../hooks/useAuth';
 import { ROUTES } from '../utils/routes';
 import logoUrl from '/icons/favicon.svg';

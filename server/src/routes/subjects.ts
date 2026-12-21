@@ -17,7 +17,7 @@ const subjectSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).default(0),
 });
 
-router.use(requireAuth, requireRole('ADMIN'));
+router.use(requireAuth);
 
 // GET /api/subjects — List all subjects
 router.get('/', async (_req, res, next) => {
@@ -55,7 +55,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/subjects — Create a subject
-router.post('/', requireCsrf, async (req, res, next) => {
+router.post('/', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const body = subjectSchema.parse(req.body);
     const existing = await prisma.subject.findFirst({ where: { name: body.name } });
@@ -89,7 +89,7 @@ router.post('/', requireCsrf, async (req, res, next) => {
 });
 
 // PATCH /api/subjects/:id — Update a subject
-router.patch('/:id', requireCsrf, async (req, res, next) => {
+router.patch('/:id', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const body = subjectSchema.partial().parse(req.body);
     const subject = await prisma.subject.findUnique({ where: { id: String(req.params.id) } });
@@ -123,7 +123,7 @@ router.patch('/:id', requireCsrf, async (req, res, next) => {
 });
 
 // DELETE /api/subjects/:id — Delete a subject
-router.delete('/:id', requireCsrf, async (req, res, next) => {
+router.delete('/:id', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const subject = await prisma.subject.findUnique({
       where: { id: String(req.params.id) },

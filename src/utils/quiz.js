@@ -6,6 +6,7 @@ export const ATTEMPT_MODE_LABELS = {
   practice: 'Practice Mode',
   challenge: 'Topic Challenge',
   exam: 'Mock Examination',
+  topic_mock: 'Topic Mock',
 };
 
 export function formatClock(totalSeconds) {

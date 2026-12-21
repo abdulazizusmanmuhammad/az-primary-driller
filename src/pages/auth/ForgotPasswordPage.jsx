@@ -28,6 +28,7 @@ export default function ForgotPasswordPage() {
   const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [devResetToken, setDevResetToken] = useState('');
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -45,6 +46,7 @@ export default function ForgotPasswordPage() {
     try {
       const result = await forgotPassword({ email: form.email });
       if (!result.ok) { setSubmitError(result.error); return; }
+      setDevResetToken(result.devResetToken || '');
       setSent(true);
     } finally {
       setIsSubmitting(false);
@@ -65,20 +67,32 @@ export default function ForgotPasswordPage() {
                 Reset Instructions Sent
               </h1>
               <p className="text-secondary" style={{ marginBottom: 0 }}>
-                If an account exists for {form.email}, a password reset token has been created.
+                If an account exists for {form.email}, password reset instructions have been sent.
               </p>
             </div>
           </div>
 
           <Card variant="elevated">
             <div style={{ textAlign: 'center', padding: 'var(--space-6)' }}>
+              {devResetToken && (
+                <Alert variant="info" title="Development Mode">
+                  Email delivery is not configured. Use the button below to continue resetting your
+                  password.
+                </Alert>
+              )}
               <p style={{ fontSize: 'var(--text-sm)', color: 'var(--color-text-secondary)', marginBottom: 'var(--space-4)' }}>
-                In this prototype the reset token is returned by the API (no email provider configured). Use the reset page to set a new password.
+                Check your email inbox for the password reset link. The link expires in 60 minutes.
               </p>
               <div style={{ display: 'flex', gap: 'var(--space-2)', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <Button to={ROUTES.RESET_PASSWORD} variant="secondary" size="sm">
-                  <ArrowLeft size={14} aria-hidden="true" /> Go to Reset Password
-                </Button>
+                {devResetToken && (
+                  <Button
+                    to={`${ROUTES.RESET_PASSWORD}?token=${encodeURIComponent(devResetToken)}`}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    <ArrowLeft size={14} aria-hidden="true" /> Continue to Reset Password
+                  </Button>
+                )}
                 <Button to={ROUTES.LOGIN} variant="outline" size="sm">
                   <LogIn size={14} aria-hidden="true" /> Back to Sign In
                 </Button>
@@ -103,7 +117,7 @@ export default function ForgotPasswordPage() {
               Forgot Password
             </h1>
             <p className="text-secondary" style={{ marginBottom: 0 }}>
-              Enter your email address and we&apos;ll create a password reset token for you.
+              Enter your email address and we&apos;ll send you instructions to reset your password.
             </p>
           </div>
         </div>
@@ -135,10 +149,6 @@ export default function ForgotPasswordPage() {
               />
               {errors.email && <span className="form-error">{errors.email}</span>}
             </div>
-
-            <p className="text-secondary" style={{ fontSize: 'var(--text-xs)', marginTop: 'var(--space-3)', marginBottom: 0 }}>
-              Note: In this prototype, the reset token is returned by the API (no email provider configured).
-            </p>
 
             <Button type="submit" variant="secondary" size="lg" fullWidth disabled={isSubmitting}>
               <Mail size={18} aria-hidden="true" />

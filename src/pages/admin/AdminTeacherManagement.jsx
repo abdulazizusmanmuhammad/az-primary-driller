@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ChevronDown,
   ChevronUp,
@@ -9,14 +10,14 @@ import {
   UserX,
   X,
 } from 'lucide-react';
+import { api } from '../../api/client';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import StateDisplay from '../../components/ui/StateDisplay';
 import { PRIMARY_CLASSES, SUBJECT_CATALOG } from '../../data/curriculumPreview';
-import { TEACHER_APPLICATION_STATUS } from '../../data/demoUsers';
-import { useAuth } from '../../hooks/useAuth';
+import { TEACHER_APPLICATION_STATUS } from '../../data/roles';
 import { formatDateTime } from '../../utils/quiz';
 import '../public/PublicPages.css';
 
@@ -40,56 +41,59 @@ const FILTERS = [
 ];
 
 export default function AdminTeacherManagement() {
-  const { currentUser, teacherApplications, decideTeacherApplication, refreshFromStorage } =
-    useAuth();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [noteByApp, setNoteByApp] = useState({});
   const [feedback, setFeedback] = useState(null);
   const [decidingId, setDecidingId] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [lastSynced, setLastSynced] = useState(() => new Date().toISOString());
-  const feedbackTimer = useRef(null);
 
-  function syncFromStorage(showSpinner = false) {
-    if (showSpinner) setRefreshing(true);
-    refreshFromStorage();
-    setLastSynced(new Date().toISOString());
-    if (showSpinner) {
-      window.setTimeout(() => setRefreshing(false), 500);
-    }
-  }
+  const { data, isLoading, isError, error, refetch, isFetching, dataUpdatedAt } = useQuery({
+    queryKey: ['admin-teacher-applications'],
+    queryFn: () => api.get('/api/admin/teacher-applications'),
+    refetchInterval: 30000,
+    staleTime: 10000,
+  });
 
-  // Always fetch the latest applications on mount, when the tab regains
-  // focus, and on a light poll so newly submitted applications appear
-  // without a page reload.
-  useEffect(() => {
-    const initialSync = window.setTimeout(() => syncFromStorage(), 0);
-    const interval = window.setInterval(() => syncFromStorage(), 15000);
-    function handleFocus() {
-      syncFromStorage();
-    }
-    function handleVisibility() {
-      if (document.visibilityState === 'visible') syncFromStorage();
-    }
-    window.addEventListener('focus', handleFocus);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => {
-      window.clearTimeout(initialSync);
-      window.clearInterval(interval);
-      window.removeEventListener('focus', handleFocus);
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const teacherApplications = data?.applications ?? [];
 
-  useEffect(
-    () => () => {
-      if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
+  const decideMutation = useMutation({
+    mutationFn: ({ applicationId, decision, note }) =>
+      api.post(`/api/admin/teacher-applications/${applicationId}/decide`, {
+        decision: decision === TEACHER_APPLICATION_STATUS.APPROVED ? 'approve' : 'reject',
+        decisionNote: note?.trim() || undefined,
+      }),
+    onMutate: ({ applicationId }) => {
+      setDecidingId(applicationId);
+      setFeedback(null);
     },
-    []
-  );
+    onSuccess: (_result, variables) => {
+      setFeedback({
+        type: 'success',
+        message: `Application ${
+          variables.decision === TEACHER_APPLICATION_STATUS.APPROVED ? 'approved' : 'rejected'
+        } successfully.`,
+      });
+      setExpandedId(null);
+      setNoteByApp((prev) => {
+        const next = { ...prev };
+        delete next[variables.applicationId];
+        return next;
+      });
+      queryClient.invalidateQueries({ queryKey: ['admin-teacher-applications'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (mutationError) => {
+      setFeedback({
+        type: 'error',
+        message: mutationError?.message || 'Could not record this decision.',
+      });
+    },
+    onSettled: () => {
+      setDecidingId(null);
+    },
+  });
 
   const counts = useMemo(() => {
     const base = { all: teacherApplications.length };
@@ -118,37 +122,12 @@ export default function AdminTeacherManagement() {
       });
   }, [teacherApplications, filter, search]);
 
-  function showFeedback(type, message) {
-    setFeedback({ type, message });
-    if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
-    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 5000);
-  }
-
   function handleDecide(applicationId, decision) {
-    setDecidingId(applicationId);
-    const result = decideTeacherApplication({
+    decideMutation.mutate({
       applicationId,
       decision,
       note: noteByApp[applicationId] || '',
-      adminId: currentUser.id,
     });
-    setDecidingId(null);
-
-    if (result.ok) {
-      showFeedback(
-        'success',
-        `Application ${decision === TEACHER_APPLICATION_STATUS.APPROVED ? 'approved' : 'rejected'} successfully.`
-      );
-      setExpandedId(null);
-      setNoteByApp((prev) => {
-        const next = { ...prev };
-        delete next[applicationId];
-        return next;
-      });
-    } else {
-      showFeedback('error', result.error);
-    }
-    syncFromStorage();
   }
 
   const pendingCount = counts[TEACHER_APPLICATION_STATUS.PENDING] || 0;
@@ -173,21 +152,14 @@ export default function AdminTeacherManagement() {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-            Last updated {new Date(lastSynced).toLocaleTimeString('en-GB')}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => syncFromStorage(true)}
-            disabled={refreshing}
-          >
-            <RefreshCw
-              size={15}
-              aria-hidden="true"
-              className={refreshing ? 'refresh-icon refresh-icon--spinning' : 'refresh-icon'}
-            />
-            {refreshing ? 'Refreshing…' : 'Refresh'}
+          {dataUpdatedAt > 0 && (
+            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
+              Last updated {new Date(dataUpdatedAt).toLocaleTimeString('en-GB')}
+            </span>
+          )}
+          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw size={15} aria-hidden="true" />
+            {isFetching ? 'Refreshing…' : 'Refresh'}
           </Button>
         </div>
       </div>
@@ -205,6 +177,12 @@ export default function AdminTeacherManagement() {
           title={feedback.type === 'success' ? 'Decision Recorded' : 'Action Failed'}
         >
           {feedback.message}
+        </Alert>
+      )}
+
+      {data?.limited && (
+        <Alert variant="info" title="Showing the newest 500 applications">
+          Older applications are not included in this list.
         </Alert>
       )}
 
@@ -247,7 +225,17 @@ export default function AdminTeacherManagement() {
         </div>
       </div>
 
-      {visible.length === 0 ? (
+      {isLoading ? (
+        <StateDisplay type="loading" title="Loading applications" message="Fetching teacher applications…" />
+      ) : isError ? (
+        <StateDisplay
+          type="error"
+          title="Could not load applications"
+          message={error?.message || 'Please try again.'}
+          actionLabel="Retry"
+          onAction={() => refetch()}
+        />
+      ) : visible.length === 0 ? (
         <StateDisplay
           type="empty"
           title={teacherApplications.length === 0 ? 'No applications yet' : 'No applications match'}
@@ -257,7 +245,14 @@ export default function AdminTeacherManagement() {
               : `No ${filter === 'all' ? '' : `${filter} `}applications match your search. Clear the filters to see everything.`
           }
           actionLabel={filter !== 'all' || search ? 'Clear filters' : undefined}
-          onAction={filter !== 'all' || search ? () => { setFilter('all'); setSearch(''); } : undefined}
+          onAction={
+            filter !== 'all' || search
+              ? () => {
+                  setFilter('all');
+                  setSearch('');
+                }
+              : undefined
+          }
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
@@ -286,6 +281,7 @@ export default function AdminTeacherManagement() {
                       <StatusIcon size={12} aria-hidden="true" />
                       {statusMeta.label}
                     </Badge>
+                    {!app.isActive && <Badge variant="neutral">Account inactive</Badge>}
                     <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
                       Submitted: {formatDateTime(app.submittedAt)}
                     </span>
@@ -345,7 +341,7 @@ export default function AdminTeacherManagement() {
                       <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-4)' }}>
                         <div className="form-field" style={{ marginBottom: 'var(--space-3)' }}>
                           <label className="form-label" htmlFor={`note-${app.id}`}>Decision Note <span style={{ fontWeight: 400, color: 'var(--color-text-secondary)' }}>(optional)</span></label>
-                          <textarea id={`note-${app.id}`} className="form-textarea" rows={2} placeholder="Add an internal note about this decision…" value={noteByApp[app.id] || ''} onChange={(e) => setNoteByApp((prev) => ({ ...prev, [app.id]: e.target.value }))} />
+                          <textarea id={`note-${app.id}`} className="form-textarea" rows={2} placeholder="Add a note for the applicant or your records…" value={noteByApp[app.id] || ''} onChange={(e) => setNoteByApp((prev) => ({ ...prev, [app.id]: e.target.value }))} />
                         </div>
                         <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
                           <Button variant="secondary" onClick={() => handleDecide(app.id, TEACHER_APPLICATION_STATUS.APPROVED)} disabled={isDeciding}>
@@ -363,7 +359,7 @@ export default function AdminTeacherManagement() {
                     {app.status !== TEACHER_APPLICATION_STATUS.PENDING && (
                       <div style={{ padding: 'var(--space-3)', backgroundColor: app.status === TEACHER_APPLICATION_STATUS.APPROVED ? 'var(--color-success-soft)' : 'var(--color-danger-soft)', borderRadius: 'var(--radius-md)' }}>
                         <span style={{ fontSize: 'var(--text-sm)', fontWeight: 700, color: app.status === TEACHER_APPLICATION_STATUS.APPROVED ? 'var(--color-secondary-hover)' : 'var(--color-danger)' }}>
-                          {app.status === TEACHER_APPLICATION_STATUS.APPROVED ? '✓ Approved' : '✗ Rejected'} on {formatDateTime(app.decidedAt)}
+                          {app.status === TEACHER_APPLICATION_STATUS.APPROVED ? '✓ Approved' : '✗ Rejected'}{app.decidedAt ? ` on ${formatDateTime(app.decidedAt)}` : ''}
                         </span>
                       </div>
                     )}

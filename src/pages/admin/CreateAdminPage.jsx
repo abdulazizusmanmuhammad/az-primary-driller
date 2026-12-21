@@ -5,7 +5,7 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { USER_ROLES } from '../../data/demoUsers';
+import { USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 import '../public/AuthPages.css';

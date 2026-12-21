@@ -10,6 +10,7 @@ import { errorHandler, HttpError } from './middleware/errorHandler.js';
 import adminRouter from './routes/admin.js';
 import adminLearningRouter from './routes/adminLearning.js';
 import classesRouter from './routes/classes.js';
+import contactRouter from './routes/contact.js';
 import examinationsRouter from './routes/examinations.js';
 import authRouter from './routes/auth.js';
 import filesRouter from './routes/files.js';
@@ -34,6 +35,7 @@ const apiLimiter = rateLimit({
   max: 120, // 120 requests per minute per IP
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method === 'OPTIONS',
   message: {
     error: {
       code: 'RATE_LIMITED',
@@ -41,8 +43,6 @@ const apiLimiter = rateLimit({
     },
   },
 });
-
-app.use('/api', apiLimiter);
 
 app.use(
   pinoHttp({
@@ -102,10 +102,6 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '1mb' }));
-app.use(express.urlencoded({ extended: false, limit: '1mb' }));
-app.use(cookieParser());
-
 app.get('/api/health', (_req, res) => {
   res.status(200).json({
     status: 'ok',
@@ -116,7 +112,14 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+app.use('/api', apiLimiter);
+
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: false, limit: '1mb' }));
+app.use(cookieParser());
+
 app.use('/api/auth', authRouter);
+app.use('/api/contact', contactRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/parent', parentRouter);
 app.use('/api/teacher/learning', createLearningRouter('teacher'));

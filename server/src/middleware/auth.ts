@@ -14,6 +14,8 @@ export type AuthUser = {
   isActive: boolean;
   classId: string | null;
   className: string | null;
+  schoolName: string | null;
+  phone: string | null;
   assignedClassIds: string[];
   approvalStatus: ApprovalStatus | null;
   specialtySubject: string | null;
@@ -36,10 +38,15 @@ export function toAuthUser(user: {
   id: string;
   email: string;
   fullName: string;
+  phone?: string | null;
   role: UserRole;
   isDemo: boolean;
   isActive: boolean;
-  studentProfile?: { classId: string | null; class?: { name: string } | null } | null;
+  studentProfile?: {
+    classId: string | null;
+    schoolName?: string | null;
+    class?: { name: string } | null;
+  } | null;
   teacherProfile?: { specialtySubject: string | null } | null;
   teacherAssignments?: { classId: string }[];
   teacherApplication?: { status: ApprovalStatus } | null;
@@ -54,6 +61,8 @@ export function toAuthUser(user: {
     isActive: user.isActive,
     classId: user.studentProfile?.classId ?? null,
     className: user.studentProfile?.class?.name ?? null,
+    schoolName: user.studentProfile?.schoolName ?? null,
+    phone: user.phone ?? null,
     assignedClassIds: [
       ...new Set((user.teacherAssignments ?? []).map((assignment) => assignment.classId)),
     ],

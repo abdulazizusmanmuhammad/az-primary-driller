@@ -1,39 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import { DEMO_USERS, ROLE_HOME_ROUTES, USER_ROLES } from '../data/demoUsers';
-import { readStorage, STORAGE_KEYS, writeStorage } from '../utils/storage';
+import { ROLE_HOME_ROUTES, USER_ROLES } from '../data/roles';
 import { AuthContext } from './authContextObject';
-
-function sanitizePublicUser(user) {
-  if (!user) return null;
-  const { password: _password, ...safeUser } = user;
-  return safeUser;
-}
 
 export function AuthProvider({ children }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [serverSession, setServerSession] = useState(false);
-  const [dataVersion, setDataVersion] = useState(0);
 
-  // Legacy localStorage state preserved only for Phase 2 Admin pages until migrated.
-  const [users, setUsers] = useState(() => {
-    const stored = readStorage(STORAGE_KEYS.USERS, null);
-    return Array.isArray(stored) ? stored : [];
-  });
-  const [teacherApplications, setTeacherApplications] = useState(() => {
-    const stored = readStorage(STORAGE_KEYS.TEACHER_APPLICATIONS, null);
-    return Array.isArray(stored) ? stored : [];
-  });
-
-  const refreshFromStorage = useCallback(() => {
-    const latestUsers = readStorage(STORAGE_KEYS.USERS, []);
-    const latestApps = readStorage(STORAGE_KEYS.TEACHER_APPLICATIONS, []);
-    setUsers(Array.isArray(latestUsers) ? latestUsers : []);
-    setTeacherApplications(Array.isArray(latestApps) ? latestApps : []);
-  }, []);
-
-  // Hydrate authenticated user exclusively from the server session.
   useEffect(() => {
     let active = true;
 
@@ -42,12 +15,10 @@ export function AuthProvider({ children }) {
       .then((data) => {
         if (!active) return;
         setCurrentUser(data?.user ?? null);
-        setServerSession(Boolean(data?.user));
       })
       .catch(() => {
         if (!active) return;
         setCurrentUser(null);
-        setServerSession(false);
       })
       .finally(() => {
         if (active) setAuthLoading(false);
@@ -58,19 +29,18 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  const login = useCallback(async ({ email, password }) => {
+  const login = useCallback(async ({ email, password, expectedRole }) => {
     try {
       const data = await api.post('/auth/login', {
         email: email.trim().toLowerCase(),
         password,
+        ...(expectedRole ? { expectedRole } : {}),
       });
       const user = data?.user ?? null;
       setCurrentUser(user);
-      setServerSession(Boolean(user));
       const redirectTo = (user && ROLE_HOME_ROUTES[user.role]) || '/';
       return { ok: true, user, role: user?.role, redirectTo };
     } catch (error) {
-      setServerSession(false);
       return {
         ok: false,
         error:
@@ -79,17 +49,6 @@ export function AuthProvider({ children }) {
       };
     }
   }, []);
-
-  const loginAsDemoRole = useCallback(
-    async (role) => {
-      const demo = DEMO_USERS.find((u) => u.role === role);
-      if (!demo) {
-        return { ok: false, error: 'Demo account is not available for this role.' };
-      }
-      return login({ email: demo.email, password: demo.password });
-    },
-    [login]
-  );
 
   const registerStudent = useCallback(async ({ name, email, classId, password }) => {
     try {
@@ -101,7 +60,6 @@ export function AuthProvider({ children }) {
       });
       const user = data?.user ?? null;
       setCurrentUser(user);
-      setServerSession(Boolean(user));
       const redirectTo = (user && ROLE_HOME_ROUTES[user.role]) || ROLE_HOME_ROUTES[USER_ROLES.STUDENT];
       return { ok: true, user, redirectTo };
     } catch (error) {
@@ -122,7 +80,6 @@ export function AuthProvider({ children }) {
       });
       const user = data?.user ?? null;
       setCurrentUser(user);
-      setServerSession(Boolean(user));
       const redirectTo = (user && ROLE_HOME_ROUTES[user.role]) || ROLE_HOME_ROUTES[USER_ROLES.PARENT];
       return { ok: true, user, redirectTo };
     } catch (error) {
@@ -135,10 +92,10 @@ export function AuthProvider({ children }) {
 
   const forgotPassword = useCallback(async ({ email }) => {
     try {
-      await api.post('/auth/forgot-password', {
+      const data = await api.post('/auth/forgot-password', {
         email: email.trim().toLowerCase(),
       });
-      return { ok: true };
+      return { ok: true, devResetToken: data?.resetToken ?? null };
     } catch (error) {
       return {
         ok: false,
@@ -149,10 +106,7 @@ export function AuthProvider({ children }) {
 
   const resetPassword = useCallback(async ({ token, password }) => {
     try {
-      await api.post('/auth/reset-password', {
-        token,
-        password,
-      });
+      await api.post('/auth/reset-password', { token, password });
       return { ok: true };
     } catch (error) {
       return {
@@ -161,11 +115,6 @@ export function AuthProvider({ children }) {
       };
     }
   }, []);
-
-  const register = useCallback(
-    async (payload) => registerStudent(payload),
-    [registerStudent]
-  );
 
   const applyAsTeacher = useCallback(
     async ({
@@ -191,7 +140,6 @@ export function AuthProvider({ children }) {
         });
         const user = data?.user ?? null;
         setCurrentUser(user);
-        setServerSession(Boolean(user));
         return { ok: true, user };
       } catch (error) {
         return {
@@ -210,53 +158,34 @@ export function AuthProvider({ children }) {
       // Clear client state even if the network request fails.
     } finally {
       setCurrentUser(null);
-      setServerSession(false);
     }
   }, []);
 
-  const decideTeacherApplication = useCallback(
-    async ({ applicationId, decision, decisionNote }) => {
-      try {
-        const data = await api.post(`/api/admin/teacher-applications/${applicationId}/decide`, {
-          decision,
-          decisionNote,
-        });
-        return { ok: true, data };
-      } catch (error) {
-        return {
-          ok: false,
-          error: error?.message || 'Unable to process teacher application decision.',
-        };
-      }
-    },
-    []
-  );
-
-  const createAdmin = useCallback(
-    async ({ name, email, password }) => {
-      try {
-        const data = await api.post('/api/admin/create-admin', {
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          password,
-        });
-        return { ok: true, user: data?.user ?? null };
-      } catch (error) {
-        return {
-          ok: false,
-          error: error?.message || 'Unable to create admin account.',
-        };
-      }
-    },
-    []
-  );
+  const createAdmin = useCallback(async ({ name, email, password }) => {
+    try {
+      const data = await api.post('/admin/create-admin', {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      return { ok: true, user: data?.user ?? null };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error?.message || 'Unable to create admin account.',
+      };
+    }
+  }, []);
 
   const updateCurrentUserProfile = useCallback(
-    async ({ name, email }) => {
+    async ({ name, email, classId, schoolName, phone }) => {
       try {
-        const data = await api.patch('/api/auth/profile', {
-          name: name?.trim(),
-          email: email?.trim().toLowerCase(),
+        const data = await api.patch('/auth/profile', {
+          ...(name !== undefined ? { name: name.trim() } : {}),
+          ...(email !== undefined ? { email: email.trim().toLowerCase() } : {}),
+          ...(classId !== undefined ? { classId } : {}),
+          ...(schoolName !== undefined ? { schoolName: schoolName.trim() || null } : {}),
+          ...(phone !== undefined ? { phone: phone.trim() || null } : {}),
         });
         setCurrentUser(data?.user ?? null);
         return { ok: true, user: data?.user ?? null };
@@ -270,55 +199,21 @@ export function AuthProvider({ children }) {
     []
   );
 
-  const updateUserById = useCallback(
-    async ({ userId, updates }) => {
-      try {
-        const data = await api.patch(`/api/admin/users/${userId}`, updates);
-        return { ok: true, user: data?.user ?? null };
-      } catch (error) {
-        return {
-          ok: false,
-          error: error?.message || 'Unable to update user.',
-        };
-      }
-    },
-    []
-  );
-
-  const resetDemoData = useCallback(() => {
-    if (currentUser?.role !== USER_ROLES.ADMIN) {
-      return { ok: false, error: 'Admin access required.' };
-    }
-    writeStorage(STORAGE_KEYS.USERS, []);
-    setDataVersion((v) => v + 1);
-    return { ok: true };
-  }, [currentUser]);
-
   return (
     <AuthContext.Provider
       value={{
-        users: users.map(sanitizePublicUser),
         currentUser,
         isAuthenticated: Boolean(currentUser),
         authLoading,
-        serverSession,
-        teacherApplications,
         login,
-        loginAsDemoRole,
-        register,
         registerStudent,
         registerParent,
         applyAsTeacher,
-        decideTeacherApplication,
         createAdmin,
         forgotPassword,
         resetPassword,
         logout,
         updateCurrentUserProfile,
-        updateUserById,
-        resetDemoData,
-        refreshFromStorage,
-        dataVersion,
       }}
     >
       {children}

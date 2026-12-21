@@ -6,7 +6,7 @@ import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import { PRIMARY_CLASSES } from '../../data/curriculumPreview';
-import { ROLE_HOME_ROUTES, ROLE_LABELS, USER_ROLES } from '../../data/demoUsers';
+import { ROLE_HOME_ROUTES, ROLE_LABELS, USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 import './PublicPages.css';
@@ -28,10 +28,7 @@ function validateRegistration(values, role) {
   if (role === USER_ROLES.PARENT && !values.phone.trim()) {
     errors.phone = 'Please enter a phone number.';
   }
-  if (values.password && values.password.length < 6) {
-    errors.password = 'Password must be at least 6 characters.';
-  }
-  if (role === USER_ROLES.PARENT && values.password && values.password.length < 8) {
+  if (values.password && values.password.length < 8) {
     errors.password = 'Password must be at least 8 characters.';
   }
   if (values.confirmPassword !== values.password) {
@@ -254,7 +251,7 @@ export default function RegisterPage() {
                       id="reg-password" name="password"
                       type={showPassword ? 'text' : 'password'}
                       className={`form-input ${errors.password ? 'form-input--error' : ''}`.trim()}
-                      placeholder={role === USER_ROLES.PARENT ? 'Minimum 8 characters' : 'Minimum 6 characters'}
+                      placeholder="Minimum 8 characters"
                       value={form.password} onChange={handleChange}
                       aria-invalid={Boolean(errors.password)}
                     />

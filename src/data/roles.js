@@ -1,0 +1,35 @@
+import { ROUTES } from '../utils/routes';
+
+export const USER_ROLES = {
+  STUDENT: 'student',
+  PARENT: 'parent',
+  TEACHER: 'teacher',
+  ADMIN: 'admin',
+};
+
+export const ROLE_LABELS = {
+  [USER_ROLES.STUDENT]: 'Student',
+  [USER_ROLES.PARENT]: 'Parent',
+  [USER_ROLES.TEACHER]: 'Teacher',
+  [USER_ROLES.ADMIN]: 'Administrator',
+};
+
+export const ROLE_HOME_ROUTES = {
+  [USER_ROLES.STUDENT]: ROUTES.STUDENT_DASHBOARD,
+  [USER_ROLES.PARENT]: ROUTES.PARENT_DASHBOARD,
+  [USER_ROLES.TEACHER]: ROUTES.TEACHER_DASHBOARD,
+  [USER_ROLES.ADMIN]: ROUTES.ADMIN_DASHBOARD,
+};
+
+export const ROLE_LOGIN_ROUTES = {
+  [USER_ROLES.STUDENT]: ROUTES.STUDENT_LOGIN,
+  [USER_ROLES.PARENT]: ROUTES.PARENT_LOGIN,
+  [USER_ROLES.TEACHER]: ROUTES.TEACHER_LOGIN,
+  [USER_ROLES.ADMIN]: ROUTES.ADMIN_LOGIN,
+};
+
+export const TEACHER_APPLICATION_STATUS = {
+  PENDING: 'pending',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+};

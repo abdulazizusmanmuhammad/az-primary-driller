@@ -17,9 +17,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import RoleSwitcherBar from '../components/auth/RoleSwitcherBar';
 import NotificationBell from '../components/notifications/NotificationBell';
-import Alert from '../components/ui/Alert';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import { useAuth } from '../hooks/useAuth';
@@ -43,11 +41,10 @@ const STUDENT_NAV_ITEMS = [
 ];
 
 export default function StudentLayout() {
-  const { currentUser, logout, dataVersion } = useAuth();
+  const { currentUser, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [menuOpenForPath, setMenuOpenForPath] = useState(null);
-  const [resetNotice, setResetNotice] = useState('');
 
   const mobileMenuOpen = menuOpenForPath === pathname;
   const firstName = currentUser?.name?.split(' ')[0] || 'Scholar';
@@ -147,19 +144,7 @@ export default function StudentLayout() {
 
       <main id="student-main" className="student-main">
         <div className="container">
-          <RoleSwitcherBar
-            onResetComplete={() =>
-              setResetNotice('Demo users and browser storage have been reset to clean defaults.')
-            }
-          />
-          {resetNotice && (
-            <div style={{ marginBottom: 'var(--space-4)' }}>
-              <Alert variant="success" title="Demo Data Reset">
-                {resetNotice}
-              </Alert>
-            </div>
-          )}
-          <Outlet key={dataVersion} />
+          <Outlet />
         </div>
       </main>
     </div>

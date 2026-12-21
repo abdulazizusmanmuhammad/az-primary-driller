@@ -1,22 +1,11 @@
 import { useState } from 'react';
-import { Mail, MapPin, Send, Trash2 } from 'lucide-react';
+import { Mail, MapPin, Send } from 'lucide-react';
+import { api } from '../../api/client';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { STORAGE_KEYS } from '../../utils/storage';
 import './PublicPages.css';
-
-const ENQUIRY_STORAGE_KEY = STORAGE_KEYS.CONTACT_ENQUIRIES;
-
-function loadSavedEnquiries() {
-  try {
-    const raw = localStorage.getItem(ENQUIRY_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
 
 function validateContactForm(values) {
   const errors = {};
@@ -46,7 +35,8 @@ export default function ContactPage() {
   });
   const [errors, setErrors] = useState({});
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
-  const [enquiries, setEnquiries] = useState(loadSavedEnquiries);
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -61,9 +51,12 @@ export default function ContactPage() {
     if (submittedSuccess) {
       setSubmittedSuccess(false);
     }
+    if (submitError) {
+      setSubmitError('');
+    }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     const validationErrors = validateContactForm(form);
     if (Object.keys(validationErrors).length > 0) {
@@ -71,39 +64,30 @@ export default function ContactPage() {
       return;
     }
 
-    const entry = {
-      id: `${Date.now()}`,
-      name: form.name.trim(),
-      email: form.email.trim(),
-      role: form.role,
-      message: form.message.trim(),
-      createdAt: new Date().toLocaleString(),
-    };
-
-    const updated = [entry, ...enquiries].slice(0, 5);
-    setEnquiries(updated);
+    setIsSubmitting(true);
+    setSubmitError('');
+    setSubmittedSuccess(false);
     try {
-      localStorage.setItem(ENQUIRY_STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // Ignore storage quota errors in restricted browser modes
-    }
-
-    setSubmittedSuccess(true);
-    setErrors({});
-    setForm({
-      name: '',
-      email: '',
-      role: 'Parent / Guardian',
-      message: '',
-    });
-  }
-
-  function handleClearEnquiries() {
-    setEnquiries([]);
-    try {
-      localStorage.removeItem(ENQUIRY_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
+      await api.post('/api/contact', {
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        role: form.role,
+        message: form.message.trim(),
+      });
+      setSubmittedSuccess(true);
+      setErrors({});
+      setForm({
+        name: '',
+        email: '',
+        role: 'Parent / Guardian',
+        message: '',
+      });
+    } catch (error) {
+      setSubmitError(
+        error?.message || 'Could not send your message right now. Please try again.'
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -125,15 +109,23 @@ export default function ContactPage() {
           <Card variant="elevated">
             <h2 style={{ fontSize: 'var(--text-xl)' }}>Send a Message</h2>
             <p className="text-secondary" style={{ fontSize: 'var(--text-sm)' }}>
-              All fields are validated on the frontend. Submitted messages are saved locally in your
-              browser&apos;s LocalStorage for prototype demonstration.
+              Share your question or feedback and our team will review it. Please provide a valid
+              email address if you would like a reply.
             </p>
 
             {submittedSuccess && (
               <div style={{ marginBottom: 'var(--space-4)' }}>
-                <Alert variant="success" title="Message Recorded">
-                  Thank you! Your message has been saved. For direct support, email{' '}
+                <Alert variant="success" title="Message Sent">
+                  Thank you! Your message has been received. For urgent support, email{' '}
                   <a href="mailto:abdulazizusmanaum01@gmail.com">abdulazizusmanaum01@gmail.com</a>.
+                </Alert>
+              </div>
+            )}
+
+            {submitError && (
+              <div style={{ marginBottom: 'var(--space-4)' }}>
+                <Alert variant="error" title="Message Not Sent">
+                  {submitError}
                 </Alert>
               </div>
             )}
@@ -226,9 +218,9 @@ export default function ContactPage() {
               </div>
 
               <div>
-                <Button type="submit" variant="primary">
+                <Button type="submit" variant="primary" disabled={isSubmitting}>
                   <Send size={16} aria-hidden="true" />
-                  Submit Message
+                  {isSubmitting ? 'Sending…' : 'Submit Message'}
                 </Button>
               </div>
             </form>
@@ -257,48 +249,15 @@ export default function ContactPage() {
             </Card>
 
             <Card>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 'var(--space-2)',
-                }}
+              <h2 style={{ fontSize: 'var(--text-lg)' }}>Before You Send</h2>
+              <p
+                className="text-secondary"
+                style={{ fontSize: 'var(--text-sm)', marginBottom: 0 }}
               >
-                <h2 style={{ fontSize: 'var(--text-lg)', marginBottom: 0 }}>
-                  Saved Local Messages ({enquiries.length})
-                </h2>
-                {enquiries.length > 0 && (
-                  <Button variant="ghost" size="sm" onClick={handleClearEnquiries}>
-                    <Trash2 size={14} aria-hidden="true" />
-                    Clear
-                  </Button>
-                )}
-              </div>
-
-              {enquiries.length === 0 ? (
-                <p
-                  className="text-secondary"
-                  style={{ fontSize: 'var(--text-sm)', marginTop: 'var(--space-3)', marginBottom: 0 }}
-                >
-                  No messages submitted in this browser yet. Submit the form to test LocalStorage
-                  persistence.
-                </p>
-              ) : (
-                <div className="saved-enquiries-list">
-                  {enquiries.map((item) => (
-                    <div key={item.id} className="saved-enquiry-item">
-                      <div style={{ fontWeight: 700 }}>
-                        {item.name} <span className="text-secondary">({item.role})</span>
-                      </div>
-                      <div className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-                        {item.email} · {item.createdAt}
-                      </div>
-                      <p style={{ marginTop: 'var(--space-2)', marginBottom: 0 }}>{item.message}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+                Include the pupil&apos;s class level and subject when asking about curriculum
+                content. Do not include passwords or other sensitive account details in your
+                message.
+              </p>
             </Card>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import {
   ApprovalStatus,
+  AttemptStatus,
   AttendanceStatus,
   LinkStatus,
   NoteStatus,
@@ -71,36 +72,411 @@ router.get('/attendance', async (req, res, next) => {
   }
 });
 
+const adminUserSelect = {
+  id: true,
+  fullName: true,
+  email: true,
+  phone: true,
+  role: true,
+  isActive: true,
+  createdAt: true,
+  lastLoginAt: true,
+  teacherApplication: { select: { status: true } },
+} satisfies Prisma.UserSelect;
+
+type AdminUserRecord = Prisma.UserGetPayload<{ select: typeof adminUserSelect }>;
+
+function serializeAdminUser(user: AdminUserRecord) {
+  return {
+    id: user.id,
+    name: user.fullName,
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone,
+    role: user.role.toLowerCase(),
+    isActive: user.isActive,
+    createdAt: user.createdAt,
+    lastLoginAt: user.lastLoginAt,
+    approvalStatus: user.teacherApplication?.status.toLowerCase() ?? null,
+  };
+}
+
+const ADMIN_ROLE_MAP: Record<string, UserRole> = {
+  student: UserRole.STUDENT,
+  parent: UserRole.PARENT,
+  teacher: UserRole.TEACHER,
+  admin: UserRole.ADMIN,
+};
+
+const ADMIN_APPROVAL_MAP: Record<string, ApprovalStatus> = {
+  pending: ApprovalStatus.PENDING,
+  approved: ApprovalStatus.APPROVED,
+  rejected: ApprovalStatus.REJECTED,
+};
+
 router.get('/overview', async (_req, res, next) => {
   try {
     const [
       students,
-      teachers,
       parents,
+      teachers,
+      admins,
       pendingTeachers,
       pendingParentLinks,
-      examinations,
+      totalQuestions,
+      publishedQuestions,
+      totalExaminations,
+      publishedExaminations,
+      subjectsCount,
       assignments,
+      questionGroups,
+      subjects,
     ] = await Promise.all([
       prisma.user.count({ where: { role: UserRole.STUDENT, isActive: true } }),
-      prisma.user.count({ where: { role: UserRole.TEACHER, isActive: true } }),
       prisma.user.count({ where: { role: UserRole.PARENT, isActive: true } }),
+      prisma.user.count({ where: { role: UserRole.TEACHER, isActive: true } }),
+      prisma.user.count({ where: { role: UserRole.ADMIN, isActive: true } }),
       prisma.teacherApplication.count({ where: { status: ApprovalStatus.PENDING } }),
       prisma.parentStudentLink.count({ where: { status: LinkStatus.PENDING } }),
+      prisma.question.count(),
+      prisma.question.count({ where: { isPublished: true } }),
       prisma.examination.count(),
+      prisma.examination.count({ where: { isPublished: true } }),
+      prisma.subject.count(),
       prisma.assignment.count(),
+      prisma.question.groupBy({
+        by: ['subjectId'],
+        where: { isPublished: true },
+        _count: { _all: true },
+      }),
+      prisma.subject.findMany({
+        select: { id: true, name: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      }),
     ]);
+
+    const questionCountBySubject = new Map(
+      questionGroups.map((group) => [group.subjectId, group._count._all])
+    );
 
     res.status(200).json({
       stats: {
         students,
-        teachers,
         parents,
+        teachers,
+        admins,
         pendingTeachers,
         pendingParentLinks,
-        examinations,
+        totalQuestions,
+        publishedQuestions,
+        totalExaminations,
+        publishedExaminations,
+        subjects: subjectsCount,
         assignments,
       },
+      roleDistribution: [
+        { role: 'student', count: students },
+        { role: 'parent', count: parents },
+        { role: 'teacher', count: teachers },
+        { role: 'admin', count: admins },
+      ],
+      subjectQuestionCounts: subjects.map((subject) => ({
+        id: subject.id,
+        name: subject.name,
+        value: questionCountBySubject.get(subject.id) ?? 0,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/users', async (req, res, next) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const roleParam = typeof req.query.role === 'string' ? req.query.role.toLowerCase() : 'all';
+    const statusParam = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : 'all';
+
+    if (roleParam !== 'all' && !ADMIN_ROLE_MAP[roleParam]) {
+      throw new HttpError(400, 'INVALID_ROLE', 'The requested role filter is invalid.');
+    }
+    if (!['all', 'active', 'inactive'].includes(statusParam)) {
+      throw new HttpError(400, 'INVALID_STATUS', 'The requested status filter is invalid.');
+    }
+
+    const where: Prisma.UserWhereInput = {
+      ...(roleParam !== 'all' ? { role: ADMIN_ROLE_MAP[roleParam] } : {}),
+      ...(statusParam === 'active'
+        ? { isActive: true }
+        : statusParam === 'inactive'
+          ? { isActive: false }
+          : {}),
+      ...(search
+        ? {
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { email: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [users, total] = await prisma.$transaction([
+      prisma.user.findMany({
+        where,
+        select: adminUserSelect,
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+      }),
+      prisma.user.count({ where }),
+    ]);
+
+    res.status(200).json({
+      users: users.map(serializeAdminUser),
+      total,
+      limited: total > users.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/teacher-applications', async (req, res, next) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    const statusParam = typeof req.query.status === 'string' ? req.query.status.toLowerCase() : 'all';
+
+    if (statusParam !== 'all' && !ADMIN_APPROVAL_MAP[statusParam]) {
+      throw new HttpError(400, 'INVALID_STATUS', 'The requested status filter is invalid.');
+    }
+
+    const where: Prisma.TeacherApplicationWhereInput = {
+      ...(statusParam !== 'all' ? { status: ADMIN_APPROVAL_MAP[statusParam] } : {}),
+      ...(search
+        ? {
+            OR: [
+              { schoolName: { contains: search, mode: 'insensitive' } },
+              { user: { fullName: { contains: search, mode: 'insensitive' } } },
+              { user: { email: { contains: search, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [applications, total] = await prisma.$transaction([
+      prisma.teacherApplication.findMany({
+        where,
+        include: {
+          user: { select: { id: true, fullName: true, email: true, isActive: true } },
+        },
+        orderBy: { submittedAt: 'desc' },
+        take: 500,
+      }),
+      prisma.teacherApplication.count({ where }),
+    ]);
+
+    res.status(200).json({
+      applications: applications.map((application) => ({
+        id: application.id,
+        userId: application.user.id,
+        name: application.user.fullName,
+        email: application.user.email,
+        isActive: application.user.isActive,
+        phone: application.phone,
+        schoolName: application.schoolName,
+        experience: application.experience,
+        subjectsTaught: application.subjectsTaught,
+        classLevels: application.classLevels,
+        status: application.status.toLowerCase(),
+        submittedAt: application.submittedAt,
+        decidedAt: application.decidedAt,
+        decisionNote: application.decisionNote,
+      })),
+      total,
+      limited: total > applications.length,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/reports', async (_req, res, next) => {
+  try {
+    const [
+      attempts,
+      subjects,
+      studentsCount,
+      teachersCount,
+      parentsCount,
+      totalQuestions,
+      publishedQuestions,
+      totalExaminations,
+      publishedExaminations,
+      pendingApplications,
+    ] = await Promise.all([
+      prisma.attempt.findMany({
+        where: { status: { in: [AttemptStatus.SUBMITTED, AttemptStatus.GRADED] } },
+        orderBy: { submittedAt: 'desc' },
+        take: 10000,
+        select: {
+          id: true,
+          studentId: true,
+          mode: true,
+          scoredMarks: true,
+          totalMarks: true,
+          passed: true,
+          startedAt: true,
+          submittedAt: true,
+          attemptSnapshot: true,
+          student: { select: { fullName: true, email: true } },
+          examination: {
+            select: {
+              title: true,
+              subjectId: true,
+              subject: { select: { name: true } },
+            },
+          },
+          practiceTest: {
+            select: {
+              title: true,
+              topic: {
+                select: {
+                  subjectId: true,
+                  subject: { select: { name: true } },
+                },
+              },
+            },
+          },
+          topicMock: {
+            select: {
+              title: true,
+              topic: {
+                select: {
+                  subjectId: true,
+                  subject: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.subject.findMany({
+        select: { id: true, name: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      }),
+      prisma.user.count({ where: { role: UserRole.STUDENT, isActive: true } }),
+      prisma.user.count({ where: { role: UserRole.TEACHER, isActive: true } }),
+      prisma.user.count({ where: { role: UserRole.PARENT, isActive: true } }),
+      prisma.question.count(),
+      prisma.question.count({ where: { isPublished: true } }),
+      prisma.examination.count(),
+      prisma.examination.count({ where: { isPublished: true } }),
+      prisma.teacherApplication.count({ where: { status: ApprovalStatus.PENDING } }),
+    ]);
+
+    const subjectById = new Map(subjects.map((subject) => [subject.id, subject]));
+    const subjectStats = new Map(
+      subjects.map((subject) => [
+        subject.id,
+        { id: subject.id, name: subject.name, attempts: 0, scoreTotal: 0, passed: 0 },
+      ])
+    );
+    const modeDistribution = new Map<string, number>();
+
+    const normalizedAttempts = attempts.map((attempt) => {
+      const totalMarks = attempt.totalMarks === null ? 0 : Number(attempt.totalMarks);
+      const scoredMarks = attempt.scoredMarks === null ? 0 : Number(attempt.scoredMarks);
+      const scorePercent = totalMarks > 0 ? Math.round((scoredMarks / totalMarks) * 100) : 0;
+      const mode = attempt.mode.toLowerCase();
+      const subjectId =
+        attempt.examination?.subjectId ??
+        attempt.practiceTest?.topic.subjectId ??
+        attempt.topicMock?.topic.subjectId ??
+        null;
+      const subjectName =
+        attempt.examination?.subject.name ??
+        attempt.practiceTest?.topic.subject.name ??
+        attempt.topicMock?.topic.subject.name ??
+        (subjectId ? subjectById.get(subjectId)?.name : null) ??
+        null;
+      const title =
+        attempt.examination?.title ??
+        attempt.practiceTest?.title ??
+        attempt.topicMock?.title ??
+        null;
+      const snapshot = attempt.attemptSnapshot as { questions?: unknown[] } | null;
+      const totalQuestionsInAttempt = Array.isArray(snapshot?.questions)
+        ? snapshot.questions.length
+        : null;
+      const passed = attempt.passed ?? scorePercent >= 50;
+
+      modeDistribution.set(mode, (modeDistribution.get(mode) ?? 0) + 1);
+
+      if (subjectId) {
+        const stats = subjectStats.get(subjectId);
+        if (stats) {
+          stats.attempts += 1;
+          stats.scoreTotal += scorePercent;
+          if (passed) stats.passed += 1;
+        }
+      }
+
+      return {
+        id: attempt.id,
+        studentId: attempt.studentId,
+        studentName: attempt.student.fullName,
+        studentEmail: attempt.student.email,
+        mode,
+        title,
+        subjectId,
+        subjectName,
+        scoredMarks,
+        totalMarks,
+        scorePercent,
+        totalQuestions: totalQuestionsInAttempt,
+        passed,
+        completedAt: attempt.submittedAt ?? attempt.startedAt,
+      };
+    });
+
+    const totalAttempts = normalizedAttempts.length;
+    const averageScore = totalAttempts
+      ? Math.round(
+          normalizedAttempts.reduce((sum, attempt) => sum + attempt.scorePercent, 0) / totalAttempts
+        )
+      : 0;
+    const passedAttempts = normalizedAttempts.filter((attempt) => attempt.passed).length;
+    const passRate = totalAttempts ? Math.round((passedAttempts / totalAttempts) * 100) : 0;
+
+    res.status(200).json({
+      metrics: {
+        students: studentsCount,
+        teachers: teachersCount,
+        parents: parentsCount,
+        totalAttempts,
+        averageScore,
+        passRate,
+        totalQuestions,
+        publishedQuestions,
+        totalExaminations,
+        publishedExaminations,
+        pendingApplications,
+      },
+      subjectPerformance: [...subjectStats.values()].map((subject) => ({
+        id: subject.id,
+        name: subject.name,
+        attempts: subject.attempts,
+        averageScore: subject.attempts
+          ? Math.round(subject.scoreTotal / subject.attempts)
+          : 0,
+      })),
+      modeDistribution: [...modeDistribution.entries()].map(([mode, count]) => ({
+        mode,
+        count,
+      })),
+      recentAttempts: normalizedAttempts.slice(0, 12),
+      attemptsAnalyzed: totalAttempts,
+      generatedAt: new Date().toISOString(),
     });
   } catch (error) {
     next(error);
@@ -293,23 +669,22 @@ router.post('/teacher-applications/:id/decide', async (req, res, next) => {
       throw new HttpError(400, 'APPLICATION_ALREADY_DECIDED', 'This application has already been decided.');
     }
 
-    const status = decision === 'approve' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+    if (application.user.role !== UserRole.TEACHER) {
+      throw new HttpError(400, 'INVALID_APPLICANT_ROLE', 'Only teacher accounts can receive an application decision.');
+    }
 
-    const [updated, user] = await prisma.$transaction([
-      prisma.teacherApplication.update({
-        where: { id: applicationId },
-        data: {
-          status,
-          decidedAt: new Date(),
-          decidedBy: req.authUser!.id,
-          decisionNote: decisionNote ?? null,
-        },
-      }),
-      prisma.user.update({
-        where: { id: application.userId },
-        data: {},
-      }),
-    ]);
+    const status = decision === 'approve' ? ApprovalStatus.APPROVED : ApprovalStatus.REJECTED;
+    const decidedAt = new Date();
+
+    const updated = await prisma.teacherApplication.update({
+      where: { id: applicationId },
+      data: {
+        status,
+        decidedAt,
+        decidedBy: req.authUser!.id,
+        decisionNote: decisionNote ?? null,
+      },
+    });
 
     await notifyUser({
       userId: application.userId,
@@ -333,8 +708,19 @@ router.post('/teacher-applications/:id/decide', async (req, res, next) => {
     });
 
     res.status(200).json({
-      application: { ...updated, status: status.toLowerCase() },
-      user: { id: user.id, fullName: user.fullName, email: user.email, role: user.role },
+      application: {
+        ...updated,
+        status: updated.status.toLowerCase(),
+        name: application.user.fullName,
+        email: application.user.email,
+      },
+      user: {
+        id: application.user.id,
+        fullName: application.user.fullName,
+        email: application.user.email,
+        role: application.user.role.toLowerCase(),
+        isActive: application.user.isActive,
+      },
     });
   } catch (error) {
     next(error);
@@ -356,6 +742,19 @@ router.patch('/users/:id', async (req, res, next) => {
       throw new HttpError(404, 'USER_NOT_FOUND', 'User not found.');
     }
 
+    if (isActive === false && existing.id === req.authUser!.id) {
+      throw new HttpError(400, 'CANNOT_DISABLE_SELF', 'You cannot disable your own administrator account.');
+    }
+
+    if (isActive === false && existing.isActive && existing.role === UserRole.ADMIN) {
+      const otherActiveAdmins = await prisma.user.count({
+        where: { role: UserRole.ADMIN, isActive: true, id: { not: existing.id } },
+      });
+      if (otherActiveAdmins === 0) {
+        throw new HttpError(400, 'LAST_ADMIN', 'At least one active administrator account must remain.');
+      }
+    }
+
     if (email && email !== existing.email) {
       const duplicate = await prisma.user.findUnique({ where: { email }, select: { id: true } });
       if (duplicate) {
@@ -363,14 +762,27 @@ router.patch('/users/:id', async (req, res, next) => {
       }
     }
 
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        ...(name !== undefined ? { fullName: name } : {}),
-        ...(email !== undefined ? { email } : {}),
-        ...(isActive !== undefined ? { isActive } : {}),
-      },
-      select: { id: true, email: true, fullName: true, role: true, isActive: true },
+    const updated = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: userId },
+        data: {
+          ...(name !== undefined ? { fullName: name } : {}),
+          ...(email !== undefined && email !== existing.email
+            ? { email, emailVerifiedAt: null }
+            : {}),
+          ...(isActive !== undefined ? { isActive } : {}),
+        },
+        select: adminUserSelect,
+      });
+
+      if (isActive === false) {
+        await tx.session.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
+        });
+      }
+
+      return user;
     });
 
     await writeAuditLog({
@@ -383,7 +795,7 @@ router.patch('/users/:id', async (req, res, next) => {
       userAgent: req.get('user-agent'),
     });
 
-    res.status(200).json({ user: updated });
+    res.status(200).json({ user: serializeAdminUser(updated) });
   } catch (error) {
     next(error);
   }

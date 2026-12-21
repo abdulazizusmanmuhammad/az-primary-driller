@@ -5,7 +5,7 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { USER_ROLES } from '../../data/demoUsers';
+import { USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 import '../public/AuthPages.css';
@@ -29,7 +29,7 @@ function validate(values) {
 export default function StudentLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, login, loginAsDemoRole } = useAuth();
+  const { currentUser, login } = useAuth();
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -55,7 +55,7 @@ export default function StudentLoginPage() {
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = await login(form);
+    const result = await login({ ...form, expectedRole: USER_ROLES.STUDENT });
     if (!result.ok) { setAuthError(result.error); return; }
 
     if (result.role !== USER_ROLES.STUDENT) {
@@ -65,10 +65,6 @@ export default function StudentLoginPage() {
     navigate(fromPath, { replace: true });
   }
 
-  async function handleDemoLogin() {
-    const result = await loginAsDemoRole(USER_ROLES.STUDENT);
-    if (result.ok) navigate(ROUTES.STUDENT_DASHBOARD, { replace: true });
-  }
 
   return (
     <section className="role-login-page role-login-page--student" aria-labelledby="student-login-heading">
@@ -111,7 +107,7 @@ export default function StudentLoginPage() {
               <input
                 id="sl-email" name="email" type="email" autoComplete="email"
                 className={`form-input ${errors.email ? 'form-input--error' : ''}`.trim()}
-                placeholder="e.g., student@azprimary.demo"
+                placeholder="e.g., pupil@example.com"
                 value={form.email} onChange={handleChange}
                 aria-invalid={Boolean(errors.email)}
               />
@@ -150,15 +146,6 @@ export default function StudentLoginPage() {
             <Link to={ROUTES.REGISTER} style={{ fontWeight: 700 }}>Create a free account →</Link>
           </div>
 
-          <div className="role-login-demo">
-            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-              Demo access:
-            </span>
-            <Button variant="outline" size="sm" onClick={handleDemoLogin}>
-              <Sparkles size={14} aria-hidden="true" />
-              Try Student Demo
-            </Button>
-          </div>
         </Card>
 
         <p className="role-login-other-portals">

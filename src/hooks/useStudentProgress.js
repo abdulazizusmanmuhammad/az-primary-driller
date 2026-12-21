@@ -41,10 +41,11 @@ export function useStudentProgress(studentId) {
   }, []);
 
   const setDailyGoalTarget = useCallback(
-    (target) => {
+    async (target) => {
       const numericTarget = Number(target);
-      if (!Number.isFinite(numericTarget) || numericTarget < 5) return;
-      setDailyGoalTargetMutation.mutate(numericTarget);
+      if (!Number.isFinite(numericTarget) || numericTarget < 5) return false;
+      await setDailyGoalTargetMutation.mutateAsync(numericTarget);
+      return true;
     },
     [setDailyGoalTargetMutation]
   );

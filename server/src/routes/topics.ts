@@ -20,7 +20,7 @@ const topicSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).default(0),
 });
 
-router.use(requireAuth, requireRole('ADMIN'));
+router.use(requireAuth);
 
 // GET /api/topics — List topics with optional filters
 router.get('/', async (req, res, next) => {
@@ -67,7 +67,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/topics — Create a topic
-router.post('/', requireCsrf, async (req, res, next) => {
+router.post('/', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const body = topicSchema.parse(req.body);
 
@@ -119,13 +119,33 @@ router.post('/', requireCsrf, async (req, res, next) => {
 });
 
 // PATCH /api/topics/:id — Update a topic
-router.patch('/:id', requireCsrf, async (req, res, next) => {
+router.patch('/:id', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const body = topicSchema.partial().parse(req.body);
     const topic = await prisma.topic.findUnique({ where: { id: String(req.params.id) } });
     if (!topic) {
       throw new HttpError(404, 'TOPIC_NOT_FOUND', 'Topic not found.');
     }
+
+    if (body.classId !== undefined) {
+      const classRecord = await prisma.class.findUnique({
+        where: { id: body.classId },
+        select: { id: true },
+      });
+      if (!classRecord) {
+        throw new HttpError(400, 'INVALID_CLASS', 'The specified class does not exist.');
+      }
+    }
+    if (body.subjectId !== undefined) {
+      const subject = await prisma.subject.findUnique({
+        where: { id: body.subjectId },
+        select: { id: true },
+      });
+      if (!subject) {
+        throw new HttpError(400, 'INVALID_SUBJECT', 'The specified subject does not exist.');
+      }
+    }
+
     const updated = await prisma.topic.update({
       where: { id: String(req.params.id) },
       data: {
@@ -156,7 +176,7 @@ router.patch('/:id', requireCsrf, async (req, res, next) => {
 });
 
 // DELETE /api/topics/:id — Delete a topic
-router.delete('/:id', requireCsrf, async (req, res, next) => {
+router.delete('/:id', requireRole('ADMIN'), requireCsrf, async (req, res, next) => {
   try {
     const topic = await prisma.topic.findUnique({
       where: { id: String(req.params.id) },

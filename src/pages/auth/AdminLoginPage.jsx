@@ -5,7 +5,7 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
-import { USER_ROLES } from '../../data/demoUsers';
+import { USER_ROLES } from '../../data/roles';
 import { useAuth } from '../../hooks/useAuth';
 import { ROUTES } from '../../utils/routes';
 import '../public/AuthPages.css';
@@ -29,7 +29,7 @@ function validate(values) {
 export default function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, login, loginAsDemoRole } = useAuth();
+  const { currentUser, login } = useAuth();
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -55,7 +55,7 @@ export default function AdminLoginPage() {
     const validationErrors = validate(form);
     if (Object.keys(validationErrors).length > 0) { setErrors(validationErrors); return; }
 
-    const result = await login(form);
+    const result = await login({ ...form, expectedRole: USER_ROLES.ADMIN });
     if (!result.ok) { setAuthError(result.error); return; }
 
     if ((result.user?.role ?? result.role) !== USER_ROLES.ADMIN) {
@@ -65,10 +65,6 @@ export default function AdminLoginPage() {
     navigate(fromPath, { replace: true });
   }
 
-  async function handleDemoLogin() {
-    const result = await loginAsDemoRole(USER_ROLES.ADMIN);
-    if (result.ok) navigate(ROUTES.ADMIN_DASHBOARD, { replace: true });
-  }
 
   return (
     <section className="role-login-page role-login-page--admin" aria-labelledby="admin-login-heading">
@@ -112,7 +108,7 @@ export default function AdminLoginPage() {
               <input
                 id="al-email" name="email" type="email" autoComplete="email"
                 className={`form-input ${errors.email ? 'form-input--error' : ''}`.trim()}
-                placeholder="e.g., admin@azprimary.demo"
+                placeholder="e.g., administrator@example.com"
                 value={form.email} onChange={handleChange}
                 aria-invalid={Boolean(errors.email)}
               />
@@ -146,14 +142,6 @@ export default function AdminLoginPage() {
             </Button>
           </form>
 
-          <div className="role-login-demo" style={{ marginTop: 'var(--space-4)' }}>
-            <span className="text-secondary" style={{ fontSize: 'var(--text-xs)' }}>
-              Demo access:
-            </span>
-            <Button variant="outline" size="sm" onClick={handleDemoLogin}>
-              Try Admin Demo
-            </Button>
-          </div>
         </Card>
 
         <p className="role-login-other-portals">
